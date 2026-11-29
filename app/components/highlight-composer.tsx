@@ -23,7 +23,7 @@ import {
 import * as React from "react"
 import { COMPANIES, type Company, findCompanies, findTopics, getCompany, lookupCompany } from "../lib/companies"
 import { CONTEXTS, contextFor, type PromptPart } from "../lib/context"
-import { candidates, checkName } from "../lib/live"
+import { candidates, checkName, lookupsPaused } from "../lib/live"
 import { brandProps, CompanyLogo } from "./company-pill"
 import { COMPARE, ContextPanel } from "./context-panel"
 import { useTopicHighlights } from "./use-topic-highlights"
@@ -113,6 +113,7 @@ export function HighlightComposer({ onSend, started }: Props) {
 
   // Names being checked with Exa right now, shown with a soft highlight.
   const [checking, setChecking] = React.useState<string[]>([])
+  const [paused, setPaused] = React.useState(false)
   const underlines = useTopicHighlights(fieldRef, value, checking)
 
   const detected = [...companyIds(value)].map((id) => getCompany(id)!)
@@ -302,6 +303,7 @@ export function HighlightComposer({ onSend, started }: Props) {
       setChecking((prev) => (prev.includes(name) ? prev : [...prev, name]))
       checkName(name).then((company) => {
         setChecking((prev) => prev.filter((n) => n !== name))
+        setPaused(lookupsPaused())
         if (!company || dismissed.current.has(company.id) || prompt.editor.composing() || !caretAtEnd()) return
         convertToEnd(scan(prompt.getValue()).filter((hit) => hit.company.id === company.id))
       })
@@ -487,10 +489,18 @@ export function HighlightComposer({ onSend, started }: Props) {
             <path d="M12 19V5M5 12l7-7 7 7" />
           </svg>
         </Button>
-        {command === "compare" && listedCount < 2 && (
+        {command === "compare" && listedCount < 2 ? (
           <p className="composer-hint" role="status">
             {listedCount === 0 ? "Add two companies to compare, like Spotify vs Netflix" : "Add one more company to compare"}
           </p>
+        ) : (
+          paused &&
+          !panelOpen &&
+          candidates(text).length > 0 && (
+            <p className="composer-hint" role="status">
+              Live company lookup is paused. The built-in companies still work.
+            </p>
+          )
         )}
         <div className="topic-underlines" aria-hidden="true">
           {underlines.map((u, i) => (

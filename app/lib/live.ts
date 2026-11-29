@@ -32,6 +32,10 @@ export function candidates(text: string): string[] {
 }
 
 const lookups = new Map<string, Promise<Company | null>>()
+let paused = false
+
+/** True after the server said live lookups are paused (no Exa key, or out of credits). */
+export const lookupsPaused = () => paused
 
 /** Asks Exa whether `text` is a listed company; adds it to the known companies when it is. */
 export function checkName(text: string): Promise<Company | null> {
@@ -40,6 +44,7 @@ export function checkName(text: string): Promise<Company | null> {
   if (!pending) {
     pending = queued(() => fetch(`/api/company?q=${encodeURIComponent(text)}`))
       .then((response) => {
+        paused = response.status === 503
         if (!response.ok) throw new Error(String(response.status))
         return response.json() as Promise<{ company: LiveCompany | null }>
       })

@@ -574,10 +574,8 @@ const delay = <T,>(value: T, ms: number) => new Promise<T>((resolve) => setTimeo
 async function liveContext(company: Company): Promise<CompanyContext> {
   const ticker = company.tickers?.[0] ?? ""
   const params = new URLSearchParams({ name: company.name, ticker })
-  const items: NewsItem[] = await fetch(`/api/news?${params}`)
-    .then((r) => (r.ok ? r.json() : { items: [] }))
-    .then((d) => d.items ?? [])
-    .catch(() => [])
+  const response = await fetch(`/api/news?${params}`).catch(() => null)
+  const items: NewsItem[] = response?.ok ? ((await response.json()).items ?? []) : []
   const [top, ...rest] = items
   // The picture card shows a different story than the headline when one has an image.
   const pictured = rest.find((item) => item.image) ?? (top?.image ? top : undefined)
@@ -589,7 +587,7 @@ async function liveContext(company: Company): Promise<CompanyContext> {
     badge: ticker,
     feature: top
       ? { label: "Latest news", title: top.title, meta: `${top.source} · ${ago(top.publishedDate)}`, summary: top.highlight ?? "" }
-      : { label: "Latest news", title: "Nothing in the past month", meta: "Exa", summary: "" },
+      : { label: "Latest news", title: response?.ok ? "Nothing in the past month" : "News is unavailable right now", meta: "Exa", summary: "" },
     stats: {
       label: "In the news",
       title: "Past 30 days",

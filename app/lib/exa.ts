@@ -33,10 +33,18 @@ const COMPANY_SCHEMA = {
   required: ["publicCompany", "name", "ticker", "exchange", "description", "website"],
 }
 
+// After a 402, stop asking for a while: every request would fail the same way until credits are topped up.
+const PAUSE_MS = 10 * 60 * 1000
+let pausedUntil = 0
+
+/** False when Exa can't be used: no key, or out of credits recently. Checked outside the cached
+ * functions, because errors crossing the "use cache" boundary lose their message in production. */
+export const exaReady = () => !!process.env.EXA_API_KEY && Date.now() >= pausedUntil
+
 // Throws instead of returning nothing, so a missing key or an Exa outage is never cached as "no match".
 async function exa<T>(path: string, body: object): Promise<T> {
   const key = process.env.EXA_API_KEY
-  if (!key) throw new Error("EXA_API_KEY is not set")
+  if (!key || !exaReady()) throw new Error("Exa is unavailable")
   let response: Response
   for (let attempt = 0; ; attempt++) {
     response = await fetch(`https://api.exa.ai${path}`, {
@@ -47,6 +55,10 @@ async function exa<T>(path: string, body: object): Promise<T> {
     // Exa rate-limits bursts; back off briefly rather than fail the lookup.
     if (response.status !== 429 || attempt === 2) break
     await new Promise((resolve) => setTimeout(resolve, 700 * (attempt + 1)))
+  }
+  if (response.status === 402) {
+    pausedUntil = Date.now() + PAUSE_MS
+    throw new Error("Exa is out of credits")
   }
   if (!response.ok) throw new Error(`Exa ${path} ${response.status}: ${await response.text().catch(() => "")}`)
   return response.json()
