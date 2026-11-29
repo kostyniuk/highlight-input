@@ -34,6 +34,23 @@ describe("findCompanies", () => {
   test("doesn't treat the word next as Next.js", () => {
     expect(names("next quarter")).toEqual([])
   })
+
+  test("finds cashtags in any case and bare tickers in capitals", () => {
+    const text = "Is $nvda cheaper than MSFT or AAPL?"
+    expect(findCompanies(text).map((m) => [text.slice(m.start, m.end), m.item.id])).toEqual([
+      ["$nvda", "nvidia"],
+      ["MSFT", "microsoft"],
+      ["AAPL", "apple"],
+    ])
+  })
+
+  test("leaves lowercase words that spell a ticker alone", () => {
+    expect(names("spot the shop and the coin")).toEqual([])
+  })
+
+  test("finds a company once when its name is also its ticker", () => {
+    expect(names("AMD vs Intel")).toEqual(["AMD", "Intel"])
+  })
 })
 
 describe("findTopics", () => {

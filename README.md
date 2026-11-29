@@ -1,6 +1,6 @@
 # Highlight input
 
-A chat input that recognises companies, topics and commands as you type. UI only: company detection runs on a local list of 11 companies, and the context panel shows sample data.
+A chat input that recognises companies, topics and commands as you type. UI only: company detection runs on a local list of 26 companies and their tickers (`$NVDA` or `NVDA`), and the context panel shows sample data.
 
 - Company names turn into brand-coloured pills as you finish typing them. Press Escape or Cmd+Z right after to turn one back into text, or click a pill to change the match.
 - Topics such as "pricing" or "guidance" get a highlight and underline.

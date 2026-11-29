@@ -28,6 +28,37 @@ const earnings = (revenue: [string, number], ebitda: [string, number], eps: [str
 
 const c = (company: string) => ({ company })
 
+type Listed = {
+  name: string
+  badge: string
+  latest: [title: string, date: string, summary: string]
+  lines: Record<string, string>
+  next: [quarter: string, meta: string]
+  estimates: Parameters<typeof earnings>
+  chart: [title: string, heading: string, points: number[]]
+  ask: [label: string, before: string, after: string]
+}
+
+// The shorter shape for listed companies: an earnings call, the next report and one chart.
+function listed(id: string, x: Listed): CompanyContext {
+  const quarter = x.next[0].split(" ")[0]
+  return {
+    companyId: id,
+    kind: "listed",
+    name: x.name,
+    badge: x.badge,
+    feature: { label: "Latest event", title: x.latest[0], meta: x.latest[1], summary: x.latest[2], topicLines: x.lines },
+    stats: { label: "Upcoming event", title: x.next[0], meta: x.next[1], rows: earnings(...x.estimates) },
+    visual: { title: x.chart[0], meta: "Last 8 quarters", topics: ["revenue", "guidance"], chart: { heading: x.chart[1], points: x.chart[2] } },
+    actions: [
+      { label: "Summarize the latest call", prompt: ["Summarize ", c(id), "'s latest earnings call"] },
+      { label: `${quarter} vs. consensus`, prompt: ["How does ", c(id), ` ${quarter} guidance compare to consensus?`], topics: ["guidance"] },
+      { label: "Margin commentary", prompt: ["What did ", c(id), " say about margins?"], topics: ["margins", "margin"] },
+      { label: x.ask[0], prompt: [x.ask[1], c(id), x.ask[2]] },
+    ],
+  }
+}
+
 export const CONTEXTS: Record<string, CompanyContext> = {
   spotify: {
     companyId: "spotify",
@@ -313,6 +344,206 @@ export const CONTEXTS: Record<string, CompanyContext> = {
       { label: "Upgrade guide", prompt: ["How do I upgrade to ", c("nextjs"), " 16.4?"] },
     ],
   },
+  microsoft: listed("microsoft", {
+    name: "Microsoft Corporation",
+    badge: "MSFT",
+    latest: ["Q1 FY27 earnings call", "29 October", "Azure grew faster than expected as new AI capacity came online; capex keeps rising."],
+    lines: {
+      margins: "Cloud gross margin dipped as AI infrastructure scales, in line with guidance.",
+      guidance: "Q2 guidance calls for Azure growth in the high 30s in constant currency.",
+      capex: "Capex will grow faster this fiscal year than last, mostly for AI data centers.",
+    },
+    next: ["Q2 FY27", "28 January · 52 analysts"],
+    estimates: [["83.6B", 15.8], ["42.9B", 17.1], ["3.94", 12.6], "Operating income est."],
+    chart: ["Azure growth", "Azure growth (%)", [27, 29, 31, 33, 35, 39, 40, 39]],
+    ask: ["Copilot adoption", "What has ", " said about Copilot adoption?"],
+  }),
+  amazon: listed("amazon", {
+    name: "Amazon.com",
+    badge: "AMZN",
+    latest: ["Q3 2026 earnings call", "30 October", "AWS growth picked up again and retail margins hit a record, helped by robotics."],
+    lines: {
+      margins: "North America operating margin reached a record on lower delivery costs.",
+      guidance: "Q4 guidance points to a strong holiday quarter, with AWS capacity still tight.",
+      capex: "AI capex keeps climbing, led by data centers and custom chips.",
+    },
+    next: ["Q4 2026", "5 February · 61 analysts"],
+    estimates: [["213B", 11.2], ["31.4B", 22.4], ["1.94", 15.5], "Operating income est."],
+    chart: ["AWS revenue", "AWS revenue ($B)", [25.0, 26.3, 27.5, 29.3, 30.9, 33.0, 35.1, 37.6]],
+    ask: ["AWS backlog", "How big is ", "'s AWS backlog?"],
+  }),
+  alphabet: listed("alphabet", {
+    name: "Alphabet",
+    badge: "GOOGL",
+    latest: ["Q3 2026 earnings call", "28 October", "Search revenue kept growing alongside AI Overviews; the Cloud backlog hit a record."],
+    lines: {
+      margins: "Operating margin expanded despite higher depreciation from AI servers.",
+      guidance: "Management expects capex to rise again next year as Cloud demand outpaces supply.",
+      capex: "Most of this year's capex went to servers, with data centers the rest.",
+    },
+    next: ["Q4 2026", "3 February · 64 analysts"],
+    estimates: [["111B", 13.9], ["37.8B", 16.3], ["2.71", 14.8], "Operating income est."],
+    chart: ["Google Cloud revenue", "Cloud revenue ($B)", [11.4, 12.3, 13.6, 15.2, 15.8, 17.4, 19.0, 20.9]],
+    ask: ["AI in Search", "How is AI changing ", "'s Search revenue?"],
+  }),
+  meta: listed("meta", {
+    name: "Meta Platforms",
+    badge: "META",
+    latest: ["Q3 2026 earnings call", "29 October", "Ad impressions and prices both rose; the AI spending outlook moved up again."],
+    lines: {
+      margins: "Operating margin held above 40% even as Reality Labs losses widened.",
+      guidance: "Q4 revenue guidance came in above consensus, with expenses growing faster next year.",
+      capex: "Capex guidance was raised again for AI training clusters.",
+    },
+    next: ["Q4 2026", "28 January · 63 analysts"],
+    estimates: [["57.9B", 19.6], ["27.3B", 13.8], ["8.62", 12.4], "Operating income est."],
+    chart: ["Daily active people", "Family daily actives (B)", [3.24, 3.29, 3.35, 3.43, 3.48, 3.54, 3.58, 3.62]],
+    ask: ["Reality Labs losses", "How much is ", " losing on Reality Labs?"],
+  }),
+  amd: listed("amd", {
+    name: "Advanced Micro Devices",
+    badge: "AMD",
+    latest: ["Q3 2026 earnings call", "4 November", "Data Center GPU sales doubled and client CPUs kept taking share."],
+    lines: {
+      margins: "Gross margin reached 56%, with the Instinct GPU mix the main driver.",
+      guidance: "Q4 guidance implies another record quarter for Data Center.",
+    },
+    next: ["Q4 2026", "3 February · 48 analysts"],
+    estimates: [["10.9B", 28.4], ["3.1B", 36.2], ["1.62", 50.0], "Operating income est."],
+    chart: ["Data Center revenue", "Data Center revenue ($B)", [2.3, 2.8, 3.5, 3.9, 3.7, 4.3, 5.2, 6.1]],
+    ask: ["GPU roadmap", "What did ", " say about its GPU roadmap?"],
+  }),
+  intel: listed("intel", {
+    name: "Intel Corporation",
+    badge: "INTC",
+    latest: ["Q3 2026 earnings call", "23 October", "Foundry losses narrowed as the 18A node ramps; PC demand steadied."],
+    lines: {
+      margins: "Gross margin recovered to 39% as 18A yields improved.",
+      guidance: "Q4 guidance is roughly flat, with data center demand offsetting softer PCs.",
+    },
+    next: ["Q4 2026", "29 January · 41 analysts"],
+    estimates: [["14.2B", 3.1], ["2.4B", 41.2], ["0.31", 120.0], "Operating income est."],
+    chart: ["Foundry operating loss", "Foundry loss ($B)", [2.5, 2.8, 2.6, 2.3, 2.0, 1.8, 1.5, 1.3]],
+    ask: ["18A progress", "How is ", "'s 18A ramp going?"],
+  }),
+  broadcom: listed("broadcom", {
+    name: "Broadcom",
+    badge: "AVGO",
+    latest: ["Q3 FY26 earnings call", "4 September", "Custom AI chip revenue grew over 60%; VMware software margins expanded."],
+    lines: {
+      margins: "Software operating margin passed 75% as VMware customers move to subscriptions.",
+      guidance: "Q4 guidance calls for higher AI semiconductor revenue on custom accelerators.",
+    },
+    next: ["Q4 FY26", "11 December · 37 analysts"],
+    estimates: [["18.1B", 29.5], ["12.2B", 31.8], ["1.93", 33.1]],
+    chart: ["AI semiconductor revenue", "AI revenue ($B)", [3.1, 3.7, 4.1, 4.4, 5.2, 6.2, 7.0, 8.1]],
+    ask: ["Custom chip customers", "Who are ", "'s custom AI chip customers?"],
+  }),
+  samsung: listed("samsung", {
+    name: "Samsung Electronics",
+    badge: "005930.KS",
+    latest: ["Q3 2026 earnings call", "30 October", "Memory prices rose sharply on AI demand, and HBM shipments to new customers began."],
+    lines: {
+      margins: "Memory operating margin climbed as DRAM prices kept rising.",
+      guidance: "Management expects HBM sales to more than double next year.",
+    },
+    next: ["Q4 2026", "29 January · 34 analysts"],
+    estimates: [["₩86.4T", 14.1], ["₩17.2T", 62.3], ["₩1,980", 71.0], "Operating profit est."],
+    chart: ["Memory revenue", "Memory revenue (₩T)", [17.5, 21.7, 22.7, 25.1, 23.0, 24.9, 28.6, 33.1]],
+    ask: ["HBM share", "How is ", " doing in HBM?"],
+  }),
+  uber: listed("uber", {
+    name: "Uber Technologies",
+    badge: "UBER",
+    latest: ["Q3 2026 earnings call", "4 November", "Trips grew 18% and free cash flow hit a record; autonomous partnerships expanded."],
+    lines: {
+      margins: "Adjusted EBITDA margin rose to 4.6% of gross bookings.",
+      guidance: "Q4 guidance calls for gross bookings growth of 17–21%.",
+    },
+    next: ["Q4 2026", "10 February · 49 analysts"],
+    estimates: [["14.6B", 17.9], ["2.6B", 33.5], ["0.79", -31.3]],
+    chart: ["Trips", "Trips (B)", [2.6, 2.8, 2.9, 3.0, 3.1, 3.3, 3.4, 3.6]],
+    ask: ["Robotaxi plans", "What is ", "'s plan for robotaxis?"],
+  }),
+  shopify: listed("shopify", {
+    name: "Shopify",
+    badge: "SHOP",
+    latest: ["Q3 2026 earnings call", "4 November", "GMV grew 30%, led by Europe and offline retail; free cash flow margin held at 18%."],
+    lines: {
+      margins: "Gross margin dipped slightly as more merchants use Shopify Payments.",
+      guidance: "Q4 guidance points to revenue growth in the mid-twenties.",
+    },
+    next: ["Q4 2026", "11 February · 46 analysts"],
+    estimates: [["3.9B", 25.6], ["742M", 31.4], ["0.58", 29.0], "Operating income est."],
+    chart: ["Gross merchandise volume", "GMV ($B)", [60.9, 75.1, 60.9, 67.2, 74.8, 94.5, 74.0, 82.5]],
+    ask: ["Merchant growth", "Where is ", " adding merchants fastest?"],
+  }),
+  palantir: listed("palantir", {
+    name: "Palantir Technologies",
+    badge: "PLTR",
+    latest: ["Q3 2026 earnings call", "3 November", "US commercial revenue grew over 90% on AIP; guidance was raised for the fifth quarter running."],
+    lines: {
+      margins: "Adjusted operating margin reached 51%.",
+      guidance: "Full-year guidance was raised again, led by US commercial.",
+    },
+    next: ["Q4 2026", "2 February · 22 analysts"],
+    estimates: [["1.48B", 55.2], ["740M", 62.9], ["0.26", 86.0], "Operating income est."],
+    chart: ["US commercial revenue", "US commercial ($M)", [179, 214, 255, 306, 397, 486, 563, 640]],
+    ask: ["Government vs. commercial", "How fast is ", "'s commercial business growing vs. government?"],
+  }),
+  cocacola: listed("cocacola", {
+    name: "The Coca-Cola Company",
+    badge: "KO",
+    latest: ["Q3 2026 earnings call", "21 October", "Organic revenue grew 6% on pricing and mix; volumes rose in emerging markets."],
+    lines: {
+      margins: "Comparable operating margin expanded to 31.9%.",
+      guidance: "Full-year guidance reaffirmed: 5–6% organic revenue growth.",
+      pricing: "Price and mix added 4 points; management expects pricing to moderate next year.",
+    },
+    next: ["Q4 2026", "10 February · 25 analysts"],
+    estimates: [["11.8B", 4.4], ["3.3B", 6.1], ["0.61", 5.2], "Operating income est."],
+    chart: ["Organic revenue growth", "Organic growth (%)", [10, 8, 6, 5, 6, 5, 6, 6]],
+    ask: ["Pricing vs. volume", "How much of ", "'s growth is pricing vs. volume?"],
+  }),
+  paypal: listed("paypal", {
+    name: "PayPal Holdings",
+    badge: "PYPL",
+    latest: ["Q3 2026 earnings call", "28 October", "Branded checkout growth improved and Venmo keeps earning more per user."],
+    lines: {
+      margins: "Transaction margin dollars grew 7%, the main focus of the turnaround.",
+      guidance: "Q4 guidance calls for mid-single-digit transaction margin growth.",
+    },
+    next: ["Q4 2026", "3 February · 44 analysts"],
+    estimates: [["8.9B", 5.1], ["1.7B", 7.8], ["1.31", 7.4], "Operating income est."],
+    chart: ["Venmo revenue", "Venmo revenue ($M)", [280, 300, 320, 350, 370, 390, 420, 450]],
+    ask: ["Branded checkout", "Is ", "'s branded checkout growing again?"],
+  }),
+  coinbase: listed("coinbase", {
+    name: "Coinbase Global",
+    badge: "COIN",
+    latest: ["Q3 2026 earnings call", "30 October", "Subscription revenue hit a record on stablecoin interest, and trading volumes rose."],
+    lines: {
+      margins: "Adjusted EBITDA margin reached 44% on higher trading volume.",
+      guidance: "Q4 outlook calls for subscription and services revenue of $700–780M.",
+    },
+    next: ["Q4 2026", "12 February · 28 analysts"],
+    estimates: [["2.1B", 18.6], ["930M", 12.1], ["1.62", -14.3]],
+    chart: ["Subscription and services", "Subscription revenue ($M)", [511, 556, 599, 641, 698, 656, 747, 810]],
+    ask: ["Stablecoin revenue", "How much does ", " earn from stablecoins?"],
+  }),
+  starbucks: listed("starbucks", {
+    name: "Starbucks Corporation",
+    badge: "SBUX",
+    latest: ["Q4 FY26 earnings call", "28 October", "US same-store sales turned positive as the Back to Starbucks plan takes hold."],
+    lines: {
+      margins: "Operating margin fell as the company spent more on store staffing.",
+      guidance: "Management expects margins to recover from the second half of fiscal 2027.",
+    },
+    next: ["Q1 FY27", "27 January · 31 analysts"],
+    estimates: [["9.9B", 5.2], ["1.4B", -4.8], ["0.67", -3.4], "Operating income est."],
+    chart: ["Rewards members", "US Rewards members (M)", [32.8, 33.8, 34.3, 32.8, 33.8, 34.6, 35.1, 35.8]],
+    ask: ["Back to Starbucks", "Is ", "'s Back to Starbucks plan working?"],
+  }),
 }
 
 const cache = new Map<string, Promise<CompanyContext>>()
