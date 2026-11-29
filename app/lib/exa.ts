@@ -59,12 +59,15 @@ export async function findListedCompany(text: string): Promise<LiveCompany | nul
   "use cache"
   cacheLife("days")
   type Result = { output?: { content?: Record<string, unknown> }; results?: { url: string }[] }
+  const cashtag = text.startsWith("$") ? text.slice(1).toUpperCase() : null
   const data = await exa<Result>("/search", {
-    query: `${text} stock`,
+    query: cashtag ? `${cashtag} stock ticker symbol company` : `${text} stock`,
     type: "auto",
     category: "company",
     numResults: 3,
-    systemPrompt: `A user typed "${text}" into a chat about markets. Decide whether it refers to a publicly traded company. Words that are not company names, private companies and products are not.`,
+    systemPrompt: cashtag
+      ? `A user typed the cashtag "${text}" into a chat about markets: ${cashtag} is a stock ticker symbol. Find the publicly traded company with that ticker.`
+      : `A user typed "${text}" into a chat about markets. Decide whether it refers to a publicly traded company. Words that are not company names, private companies and products are not.`,
     outputSchema: COMPANY_SCHEMA,
   })
   const c = data.output?.content
