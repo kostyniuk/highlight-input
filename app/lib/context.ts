@@ -552,12 +552,13 @@ export const CONTEXTS: Record<string, CompanyContext> = {
 const cache = new Map<string, Promise<CompanyContext>>()
 const loaded = new Map<string, CompanyContext>()
 
-/** Context for a company: sample data for the built-in list, live news from Exa for the rest. Cached per company. */
+/** Context for a company: the past month's news, live from Exa. Cached per company.
+ * The sample data in CONTEXTS is only used for the Compare table, since Exa has no consensus estimates. */
 export function loadContext(id: string): Promise<CompanyContext> {
   let pending = cache.get(id)
   if (!pending) {
     const company = getCompany(id)
-    pending = (company?.live ? liveContext(company) : delay(CONTEXTS[id], 500 + Math.random() * 300)).then((context) => {
+    pending = (company ? liveContext(company) : delay(CONTEXTS[id], 500)).then((context) => {
       loaded.set(id, context)
       return context
     })
@@ -567,7 +568,7 @@ export function loadContext(id: string): Promise<CompanyContext> {
 }
 
 /** The context already loaded for a company, if any. */
-export const contextFor = (id: string): CompanyContext | undefined => CONTEXTS[id] ?? loaded.get(id)
+export const contextFor = (id: string): CompanyContext | undefined => loaded.get(id)
 
 const delay = <T,>(value: T, ms: number) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
 
@@ -583,8 +584,8 @@ async function liveContext(company: Company): Promise<CompanyContext> {
   return {
     companyId: id,
     kind: "live",
-    name: company.name,
-    badge: ticker || (company.live?.exchange ?? ""),
+    name: CONTEXTS[id]?.name ?? company.name,
+    badge: ticker || CONTEXTS[id]?.badge || (company.live?.exchange ?? ""),
     feature: top
       ? { label: "Latest news", title: top.title, meta: `${top.source} · ${ago(top.publishedDate)}`, summary: top.highlight ?? "" }
       : { label: "Latest news", title: response?.ok ? "Nothing in the past month" : "News is unavailable right now", meta: "Exa", summary: "" },

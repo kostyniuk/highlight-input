@@ -529,7 +529,7 @@ export function HighlightComposer({ onSend, started }: Props) {
             Type <kbd>/</kbd> for commands like <span className="command-pill">/compare</span>
           </p>
           <p className="examples-tip examples-note">
-            Netflix, Spotify and the other built-in companies use sample data for this demo. Vercel and any other listed company come live from Exa.
+            News for every company comes live from Exa. Only the Compare table uses sample numbers, for this demo.
           </p>
         </div>
       )}
@@ -612,11 +612,9 @@ function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload;
       </div>
       <PopoverDescription className="pill-card-description">
         {company.description}
-        {company.live
-          ? company.tickers?.length
-            ? ` · ${company.live.exchange}: ${company.tickers[0]} · found live`
-            : ` · ${company.live.exchange} · live news`
-          : context && ` · ${context.stats.label}: ${context.stats.title}, ${context.stats.meta.split(" · ")[0]}`}
+        {company.live?.exchange && ` · ${company.live.exchange}`}
+        {company.tickers?.length ? ` · ${company.tickers[0]}` : ""}
+        {company.live && company.tickers?.length ? " · found live" : ""}
       </PopoverDescription>
       <div className="pill-card-actions">
         <Button className="pill-card-action" data-primary="" onClick={onShow}>

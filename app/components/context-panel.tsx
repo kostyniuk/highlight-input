@@ -187,6 +187,7 @@ function CompanyCards({ company, context, topics, latestTopic, compact, command 
   )
 }
 
+// Sample numbers: Exa has news, not consensus estimates.
 function CompareCard({ companies, contexts }: { companies: Company[]; contexts: Record<string, CompanyContext> }) {
   const ready = companies.every((c) => contexts[c.id])
   const first = contexts[companies[0].id]
@@ -260,7 +261,7 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
   const activeCompany = companies.find((c) => c.id === active) ?? companies.at(-1)!
   const showingCompare = active === COMPARE && canCompare
   const context = contexts[activeCompany.id]
-  const loading = showingCompare ? !listed.every((c) => contexts[c.id]) : !context
+  const loading = !showingCompare && !context
   const headingId = React.useId()
   const actions = actionsFor(showingCompare ? undefined : context, companies, topics, latestTopic)
 
@@ -299,7 +300,7 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
       </div>
 
       {showingCompare ? (
-        <CompareCard companies={listed} contexts={contexts} />
+        <CompareCard companies={listed} contexts={CONTEXTS} />
       ) : (
         <CompanyCards key={activeCompany.id} company={activeCompany} context={context} topics={topics} latestTopic={latestTopic} compact={compact} command={command} />
       )}
@@ -316,8 +317,8 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
           ))}
         </Toolbar>
       )}
-      {/* Decided by the company, not the loaded context, so live news never says "Sample data" while it loads. */}
-      <p className="context-note">{!showingCompare && activeCompany.live ? "Live news from Exa" : "Sample data"}</p>
+      {/* Decided by the tab, not the loaded context, so live news never says "Sample data" while it loads. */}
+      <p className="context-note">{showingCompare ? "Sample data" : "Live news from Exa"}</p>
     </section>
   )
 }

@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     console.error(error)
     return Response.json({ items: [] }, { status: 502 })
   }
-  return Response.json({ items }, { headers: { "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400" } })
+  return Response.json({ items }, { headers: { "cache-control": "public, s-maxage=43200, stale-while-revalidate=86400" } })
 }
 
 const paused = () => Response.json({ items: [], paused: true }, { status: 503 })

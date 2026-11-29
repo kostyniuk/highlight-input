@@ -103,11 +103,11 @@ export async function findListedCompany(text: string): Promise<LiveCompany | nul
 /** The latest news about a company from the past month, newest first. */
 export async function recentNews(name: string, ticker: string): Promise<NewsItem[]> {
   "use cache"
-  cacheLife("hours")
+  cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 24 * 3600 })
   type Result = { results?: { title?: string; url: string; publishedDate?: string; image?: string; highlights?: string[] }[] }
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
   const data = await exa<Result>("/search", {
-    query: ticker ? `${name} (${ticker}) company news` : `${name} company news`,
+    query: ticker ? `${name} (${ticker}) company news` : `${name} news`,
     type: "auto",
     category: "news",
     numResults: 6,
