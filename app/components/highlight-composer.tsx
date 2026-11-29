@@ -1,0 +1,583 @@
+"use client"
+
+import { Button } from "@ui-sdk/react/button"
+import { createPopoverController, Popover, PopoverContent, PopoverDescription, PopoverTitle } from "@ui-sdk/react/popover"
+import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar"
+import {
+  createTokenInputController,
+  type Token,
+  TokenInput,
+  TokenInputEditor,
+  TokenInputToken,
+  type TokenInputValue,
+  type TokenInputValueChangeDetails,
+} from "@ui-sdk/react/token-input"
+import {
+  TriggerMenu,
+  TriggerMenuContent,
+  TriggerMenuEmpty,
+  TriggerMenuItem,
+  TriggerMenuItemIcon,
+  TriggerMenuList,
+} from "@ui-sdk/react/trigger-menu"
+import * as React from "react"
+import { COMPANIES, type Company, findCompanies, findTopics, lookupCompany } from "../lib/companies"
+import { CONTEXTS, type PromptPart } from "../lib/context"
+import { brandProps, CompanyLogo } from "./company-pill"
+import { COMPARE, ContextPanel } from "./context-panel"
+import { useTopicHighlights } from "./use-topic-highlights"
+
+export type SentContext = { companyIds: string[]; topics: string[] }
+
+type Props = {
+  // `commit` closes the panel; call it in the same update that shows the message so the two can morph.
+  onSend?: (value: TokenInputValue, context: SentContext, commit: () => void) => void
+  started?: boolean
+}
+
+type CardPayload = { tokenId: string; companyId: string }
+
+const companyById = new Map(COMPANIES.map((c) => [c.id, c]))
+
+const companyIds = (value: TokenInputValue) =>
+  new Set(value.flatMap((s) => (typeof s !== "string" && s.type === "company" ? [s.value] : [])))
+
+export const COMMANDS = [
+  { value: "compare", hint: "Compare companies side by side", icon: "M8 3v18M16 3v18M3 8h5M16 16h5" },
+  { value: "summarize", hint: "Summarize the latest event", icon: "M4 6h16M4 12h10M4 18h7" },
+  { value: "consensus", hint: "Next report vs. consensus", icon: "M4 19V9M10 19V5M16 19v-7M22 19H2" },
+  { value: "mentions", hint: "Where a topic was mentioned", icon: "M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" },
+]
+
+const EXAMPLES: { label: string; prompt: PromptPart[] }[] = [
+  { label: "What did Tesla say about pricing?", prompt: ["What did ", { company: "tesla" }, " say about pricing?"] },
+  { label: "/compare Netflix vs Spotify on margins", prompt: [{ command: "compare" }, " ", { company: "netflix" }, " vs ", { company: "spotify" }, " on margins"] },
+  { label: "/consensus NVIDIA", prompt: [{ command: "consensus" }, " ", { company: "nvidia" }, " "] },
+]
+
+const commandOf = (value: TokenInputValue) =>
+  value.find((s): s is Token => typeof s !== "string" && s.type === "command")?.value
+
+const OPEN_DELAY_MS = 350
+const CLOSE_GRACE_MS = 600
+
+const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+
+// Opens a moment after the first company is detected and lingers briefly after the last one goes,
+// so a quick undo never flashes the panel and swapping one company for another doesn't close it.
+function usePanelCompanies(ids: string[]) {
+  const [shown, setShown] = React.useState<string[]>([])
+  const open = React.useRef(false)
+  const key = ids.join(",")
+  React.useEffect(() => {
+    const next = key ? key.split(",") : []
+    const delay = next.length ? (open.current ? 0 : OPEN_DELAY_MS) : CLOSE_GRACE_MS
+    const timer = setTimeout(() => {
+      open.current = next.length > 0
+      setShown(next)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [key])
+  const close = React.useCallback(() => {
+    open.current = false
+    setShown([])
+  }, [])
+  return [shown, close] as const
+}
+
+type Hit = { company: Company; label: string; start: number; end: number }
+
+const IDLE_MS = 600
+const ESCAPE_WINDOW_MS = 2500
+
+const valueLength = (value: TokenInputValue) =>
+  value.reduce((n, s) => n + (typeof s === "string" ? s.length : 1), 0)
+
+export function HighlightComposer({ onSend, started }: Props) {
+  const [prompt] = React.useState(createTokenInputController)
+  const [value, setValue] = React.useState<TokenInputValue>([])
+  const fieldRef = React.useRef<HTMLDivElement>(null)
+  // Companies the user turned back into text; we don't re-detect them until the name leaves the text.
+  const dismissed = React.useRef(new Set<string>())
+  const lastConversion = React.useRef<{ id: string; escapable: boolean } | null>(null)
+  const escapeTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+  const tokenCount = React.useRef(0)
+  const idleTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const underlines = useTopicHighlights(fieldRef, value)
+
+  const detected = [...companyIds(value)].map((id) => companyById.get(id)!)
+  const empty = !value.some((s) => typeof s !== "string" || s.trim())
+
+  const text = value.map((s) => (typeof s === "string" ? s : " ")).join("")
+  const topicMatches = findTopics(text)
+  const topics = new Set(topicMatches.map((m) => m.item.toLowerCase()))
+  const latestTopic = topicMatches.at(-1)?.item.toLowerCase()
+
+  const [panelIds, closePanel] = usePanelCompanies(detected.map((c) => c.id))
+  const panelCompanies = panelIds.map((id) => companyById.get(id)!).filter(Boolean)
+  const [picked, setPicked] = React.useState<string | null>(null)
+  const command = commandOf(value)
+  const wantsCompare = command === "compare" || /\b(compare|vs\.?|versus)\b/i.test(text)
+  const listedCount = detected.filter((c) => CONTEXTS[c.id]?.kind === "listed").length
+  const fallback = wantsCompare && listedCount >= 2 ? COMPARE : (panelIds.at(-1) ?? "")
+  const active = picked && (picked === COMPARE || panelIds.includes(picked)) ? picked : fallback
+
+  const [popover] = React.useState(() => createPopoverController<CardPayload>())
+  const wrapRef = React.useRef<HTMLDivElement>(null)
+  const flip = React.useRef({ top: null as number | null, open: false, skip: false })
+  const panelOpen = panelCompanies.length > 0
+
+  // FLIP: the composer jumps between the centre and the top when the panel opens or closes; animate that jump.
+  React.useLayoutEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const top = el.offsetTop
+    const state = flip.current
+    if (state.top !== null && state.open !== panelOpen && !state.skip && !prefersReducedMotion()) {
+      const dy = state.top - top
+      if (Math.abs(dy) > 2) {
+        el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], {
+          duration: panelOpen ? 700 : 500,
+          easing: "cubic-bezier(0.65, 0, 0.35, 1)",
+        })
+      }
+    }
+    flip.current = { top, open: panelOpen, skip: false }
+  })
+
+  React.useEffect(
+    () => () => {
+      clearTimeout(idleTimer.current)
+      clearTimeout(escapeTimer.current)
+    },
+    []
+  )
+
+  function scan(current: TokenInputValue): Hit[] {
+    const hits: Hit[] = []
+    let offset = 0
+    for (const segment of current) {
+      if (typeof segment !== "string") {
+        offset += 1
+        continue
+      }
+      for (const m of findCompanies(segment)) {
+        if (dismissed.current.has(m.item.id)) continue
+        hits.push({ company: m.item, label: segment.slice(m.start, m.end), start: offset + m.start, end: offset + m.end })
+      }
+      offset += segment.length
+    }
+    return hits
+  }
+
+  function withCompanyTokens(current: TokenInputValue): TokenInputValue {
+    return current.flatMap((segment) => {
+      if (typeof segment !== "string") return [segment]
+      const parts: TokenInputValue = []
+      let cursor = 0
+      for (const m of findCompanies(segment)) {
+        if (dismissed.current.has(m.item.id)) continue
+        const hit = { company: m.item, label: segment.slice(m.start, m.end), start: m.start, end: m.end }
+        parts.push(segment.slice(cursor, m.start), tokenFor(hit, true))
+        cursor = m.end
+      }
+      parts.push(segment.slice(cursor))
+      return parts.filter((p) => p !== "")
+    })
+  }
+
+  function tokenFor(hit: Hit, ready: boolean): Token {
+    return {
+      id: `company-${hit.company.id}-${tokenCount.current++}`,
+      type: "company",
+      value: hit.company.id,
+      label: hit.label,
+      data: { ready },
+    }
+  }
+
+  function resolveLater(token: Token, company: Company) {
+    const conversion = { id: token.id!, escapable: true }
+    lastConversion.current = conversion
+    clearTimeout(escapeTimer.current)
+    escapeTimer.current = setTimeout(() => (conversion.escapable = false), ESCAPE_WINDOW_MS)
+    lookupCompany(company).then(() => prompt.updateToken(token.id!, { data: { ready: true } }))
+  }
+
+  // One insert from the first name to the end of the text: the editor leaves the caret after what it
+  // inserted, which is the end, and the whole conversion is a single undo step.
+  function convertToEnd(hits: Hit[]) {
+    if (!hits.length) return
+    const current = prompt.getValue()
+    const start = hits[0].start
+    const pending: { token: Token; company: Company }[] = []
+    const content: TokenInputValue = []
+    let offset = 0
+    for (const segment of current) {
+      const length = typeof segment === "string" ? segment.length : 1
+      const segmentEnd = offset + length
+      if (segmentEnd > start) {
+        if (typeof segment !== "string") content.push(segment)
+        else {
+          let cursor = Math.max(start - offset, 0)
+          for (const hit of hits) {
+            if (hit.start < offset || hit.end > segmentEnd) continue
+            content.push(segment.slice(cursor, hit.start - offset))
+            const token = tokenFor(hit, false)
+            content.push(token)
+            pending.push({ token, company: hit.company })
+            cursor = hit.end - offset
+          }
+          content.push(segment.slice(cursor))
+        }
+      }
+      offset = segmentEnd
+    }
+    prompt.insert(content.filter((c) => c !== ""), { at: { start, end: offset }, reason: "imperative" })
+    for (const { token, company } of pending) resolveLater(token, company)
+  }
+
+  function caretAtEnd() {
+    const selection = prompt.editor.selection()
+    const length = valueLength(prompt.getValue())
+    return !!selection && selection.start === selection.end && selection.end === length
+  }
+
+  // Each insert leaves the caret after its token; put it back once the editor has applied them.
+  function detectAtCaret() {
+    const editor = prompt.editor
+    const selection = editor.selection()
+    if (editor.composing() || !selection || selection.start !== selection.end) return
+    const caret = selection.start
+    const current = prompt.getValue()
+
+    let offset = 0
+    for (const segment of current) {
+      if (typeof segment !== "string") {
+        offset += 1
+        continue
+      }
+      const segmentStart = offset
+      offset += segment.length
+      if (caret <= segmentStart || caret > offset) continue
+
+      const before = segment.slice(0, caret - segmentStart)
+      const match = findCompanies(before).at(-1)
+      if (!match || dismissed.current.has(match.item.id)) return
+      // Only convert the name the user just finished, so the caret never jumps.
+      const tail = before.slice(match.end)
+      if (!/^[^\p{L}\p{N}&/]{1,2}$/u.test(tail)) return
+
+      const hit = { company: match.item, label: before.slice(match.start, match.end), start: segmentStart + match.start, end: caret }
+      const token = tokenFor(hit, false)
+      prompt.insert([token, tail], { at: { start: hit.start, end: caret }, reason: "imperative" })
+      resolveLater(token, match.item)
+      return
+    }
+  }
+
+  // A name typed as the very last word has no space after it yet; convert it once typing pauses.
+  function detectAtEndWhenIdle() {
+    if (prompt.editor.composing() || !caretAtEnd()) return
+    const current = prompt.getValue()
+    const last = scan(current).at(-1)
+    if (last && last.end === valueLength(current)) convertToEnd([last])
+  }
+
+  function detectPasted() {
+    if (!caretAtEnd()) return
+    convertToEnd(scan(prompt.getValue()))
+  }
+
+  function revertToken(id: string) {
+    const current = prompt.getValue()
+    const index = current.findIndex((s) => typeof s !== "string" && s.id === id)
+    if (index < 0) return false
+    const token = current[index] as Token
+    const start = current.slice(0, index).reduce((n, s) => n + (typeof s === "string" ? s.length : 1), 0)
+    // Replacing through to the end keeps the caret at the end when that's where it was.
+    const to = caretAtEnd() ? valueLength(current) : start + 1
+    const rest = to > start + 1 ? current.slice(index + 1) : []
+    prompt.insert([token.label, ...rest], { at: { start, end: to }, reason: "imperative" })
+    return true
+  }
+
+  function openCard(tokenId: string, companyId: string, anchor: Element) {
+    setPicked(companyId)
+    popover.open({ payload: { tokenId, companyId }, anchor })
+  }
+
+  function tokenElement(id: string) {
+    return fieldRef.current?.querySelector(`[data-token-id="${CSS.escape(id)}"]`) ?? null
+  }
+
+  function swapCompany(tokenId: string, company: Company) {
+    prompt.updateToken(tokenId, { value: company.id, label: company.name, data: { ready: true } })
+    setPicked(company.id)
+  }
+
+  function applyAction(parts: PromptPart[]) {
+    const next: TokenInputValue = parts.map((part, i) => {
+      if (typeof part === "string") return part
+      if ("command" in part) return { id: `command-${part.command}-${tokenCount.current++}`, type: "command", value: part.command, label: part.command }
+      const company = companyById.get(part.company)!
+      return tokenFor({ company, label: company.name, start: i, end: i }, true)
+    })
+    setPicked(null)
+    prompt.setValue(next, { reason: "imperative" })
+    requestAnimationFrame(() => prompt.focus({ at: "end" }))
+  }
+
+  function handleChange(next: TokenInputValue, details: TokenInputValueChangeDetails) {
+    const before = companyIds(value)
+    const after = companyIds(next)
+    for (const id of before) if (!after.has(id)) dismissed.current.add(id)
+    const text = next.filter((s): s is string => typeof s === "string").join("")
+    const stillMentioned = new Set(findCompanies(text).map((m) => m.item.id))
+    for (const id of dismissed.current) if (!stillMentioned.has(id) && !after.has(id)) dismissed.current.delete(id)
+
+    setValue(next)
+    clearTimeout(idleTimer.current)
+    if (details.reason === "imperative") return
+    lastConversion.current = null
+    if (details.reason === "undo" || details.reason === "redo") return
+    if (details.reason === "paste" || details.reason === "drop") {
+      queueMicrotask(detectPasted)
+      return
+    }
+    queueMicrotask(detectAtCaret)
+    idleTimer.current = setTimeout(detectAtEndWhenIdle, IDLE_MS)
+  }
+
+  // Cmd+Z (or Escape, for a moment) straight after a conversion turns that pill back into text in one
+  // step. The editor records the conversion as two undo steps, so its own first undo would appear to do nothing.
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (event.altKey && event.key === "ArrowDown") {
+      const selection = prompt.editor.selection()
+      if (!selection) return
+      let offset = 0
+      for (const segment of prompt.getValue()) {
+        const length = typeof segment === "string" ? segment.length : 1
+        if (typeof segment !== "string" && (offset + 1 === selection.start || offset === selection.start)) {
+          const el = tokenElement(segment.id!)
+          if (el) {
+            event.preventDefault()
+            openCard(segment.id!, segment.value, el)
+          }
+          return
+        }
+        offset += length
+      }
+      return
+    }
+    const last = lastConversion.current
+    if (!last) return
+    const undo = (event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z"
+    const escape = event.key === "Escape" && last.escapable
+    if ((undo || escape) && revertToken(last.id)) {
+      event.preventDefault()
+      lastConversion.current = null
+    }
+  }
+
+  function send() {
+    if (empty) return
+    clearTimeout(idleTimer.current)
+    const sent = withCompanyTokens(prompt.getValue())
+    const ids = [...companyIds(sent)].filter((id) => CONTEXTS[id])
+    flip.current.skip = true
+    onSend?.(sent, { companyIds: ids, topics: [...topics] }, () => {
+      closePanel()
+      setPicked(null)
+    })
+    prompt.clear()
+    dismissed.current.clear()
+    lastConversion.current = null
+  }
+
+  return (
+    <div className="composer-wrap" ref={wrapRef} data-panel={panelOpen ? "" : undefined}>
+      <div className="composer" ref={fieldRef}>
+        <TokenInput
+          controller={prompt}
+          value={value}
+          onValueChange={handleChange}
+          submitShortcut="enter"
+          onSubmit={send}
+          tokenDeletion="revert"
+          copy="label"
+          getTokenDescription={(token) => {
+            if (token.type === "command") return "command"
+            const company = companyById.get(token.value)
+            return company ? `company, ${company.description}` : token.type
+          }}
+          renderToken={(token) => {
+            if (token.type === "command") {
+              return <TokenInputToken className="command-pill">/{token.label}</TokenInputToken>
+            }
+            const company = companyById.get(token.value)
+            return (
+              <TokenInputToken
+                data-ready={token.data?.ready ? "" : undefined}
+                data-token-id={token.id}
+                data-active={token.value === active ? "" : undefined}
+                onClick={(event: React.MouseEvent<HTMLElement>) => openCard(token.id!, token.value, event.currentTarget)}
+                {...(company && brandProps(company))}
+              >
+                {company && <CompanyLogo company={company} />}
+                <span className="company-pill-label">{token.label}</span>
+              </TokenInputToken>
+            )
+          }}
+        >
+          <TokenInputEditor
+            onKeyDown={handleKeyDown}
+            aria-label="Ask about companies, events or documents"
+            placeholder="How is Spotify thinking about pricing?"
+          />
+          <TriggerMenu triggers={[{ char: "/", boundary: "word", type: "command" }]} autoHighlight>
+            <TriggerMenuContent className="command-menu" sideOffset={6}>
+              <TriggerMenuEmpty>No matching command</TriggerMenuEmpty>
+              <TriggerMenuList>
+                {COMMANDS.map((c) => (
+                  <TriggerMenuItem key={c.value} value={c.value} label={c.value} className="command-item">
+                    <TriggerMenuItemIcon>
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d={c.icon} />
+                      </svg>
+                    </TriggerMenuItemIcon>
+                    <span className="command-name">/{c.value}</span>
+                    <span className="command-hint">{c.hint}</span>
+                  </TriggerMenuItem>
+                ))}
+              </TriggerMenuList>
+            </TriggerMenuContent>
+          </TriggerMenu>
+        </TokenInput>
+        <Button className="composer-send" aria-label="Send" disabled={empty} onClick={send}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </Button>
+        {command === "compare" && listedCount < 2 && (
+          <p className="composer-hint" role="status">
+            {listedCount === 0 ? "Add two companies to compare, like Spotify vs Netflix" : "Add one more company to compare"}
+          </p>
+        )}
+        <div className="topic-underlines" aria-hidden="true">
+          {underlines.map((u, i) => (
+            <span key={i} style={{ left: u.left, top: u.top, width: u.width }} />
+          ))}
+        </div>
+      </div>
+      {!started && !panelOpen && (
+        // Stays in the layout while typing so the centred composer doesn't jump when it hides.
+        <div className="examples" data-hidden={empty ? undefined : ""} inert={!empty}>
+          <Toolbar className="examples-list" aria-label="Example questions">
+            {EXAMPLES.map((example, i) => (
+              <ToolbarButton key={example.label} className="example" style={{ "--i": i } as React.CSSProperties} onClick={() => applyAction(example.prompt)}>
+                {example.label}
+              </ToolbarButton>
+            ))}
+          </Toolbar>
+          <p className="examples-tip">
+            Type <kbd>/</kbd> for commands like <span className="command-pill">/compare</span>
+          </p>
+        </div>
+      )}
+      {panelOpen && (
+        <ContextPanel
+          command={command}
+          companies={panelCompanies}
+          topics={topics}
+          latestTopic={latestTopic}
+          active={active}
+          onActiveChange={setPicked}
+          onAction={applyAction}
+          compact={started}
+        />
+      )}
+      <Popover controller={popover}>
+        <PopoverContent<CardPayload>
+          className="pill-card"
+          side="bottom"
+          align="start"
+          sideOffset={8}
+          finalFocus={() => prompt.editor.element}
+        >
+          {(state) =>
+            state.payload && (
+              <PillCard
+                key={state.payload.tokenId}
+                payload={state.payload}
+                onShow={() => {
+                  setPicked(state.payload!.companyId)
+                  popover.close()
+                }}
+                onRevert={() => {
+                  revertToken(state.payload!.tokenId)
+                  popover.close()
+                }}
+                onSwap={(company) => {
+                  swapCompany(state.payload!.tokenId, company)
+                  popover.close()
+                }}
+              />
+            )
+          }
+        </PopoverContent>
+      </Popover>
+      <p className="sr-only" aria-live="polite">
+        {detected.length ? `Detected ${detected.map((c) => c.name).join(", ")}. Escape to undo.` : ""}
+      </p>
+    </div>
+  )
+}
+
+function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload; onShow: () => void; onRevert: () => void; onSwap: (company: Company) => void }) {
+  const [choosing, setChoosing] = React.useState(false)
+  const company = companyById.get(payload.companyId)
+  const context = CONTEXTS[payload.companyId]
+  if (!company) return null
+  if (choosing) {
+    return (
+      <div className="pill-card-body">
+        <PopoverTitle className="pill-card-title">Which company did you mean?</PopoverTitle>
+        <div className="pill-card-choices">
+          {COMPANIES.filter((c) => c.id !== company.id).map((c) => (
+            <Button key={c.id} className="pill-card-choice" onClick={() => onSwap(c)}>
+              <CompanyLogo company={c} />
+              {c.name}
+              <span className="pill-card-choice-hint">{CONTEXTS[c.id]?.badge}</span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="pill-card-body" {...brandProps(company)}>
+      <div className="pill-card-identity">
+        <CompanyLogo company={company} />
+        <PopoverTitle className="pill-card-title">{context?.name ?? company.name}</PopoverTitle>
+        {context && <span className="context-badge">{context.badge}</span>}
+      </div>
+      <PopoverDescription className="pill-card-description">
+        {company.description}
+        {context && ` · ${context.stats.label}: ${context.stats.title}, ${context.stats.meta.split(" · ")[0]}`}
+      </PopoverDescription>
+      <div className="pill-card-actions">
+        <Button className="pill-card-action" data-primary="" onClick={onShow}>
+          Show in context
+        </Button>
+        <Button className="pill-card-action" onClick={() => setChoosing(true)}>
+          Change match
+        </Button>
+        <Button className="pill-card-action" onClick={onRevert}>
+          Not a company
+        </Button>
+      </div>
+    </div>
+  )
+}
