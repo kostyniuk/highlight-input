@@ -21,8 +21,9 @@ import {
   TriggerMenuList,
 } from "@ui-sdk/react/trigger-menu"
 import * as React from "react"
-import { COMPANIES, type Company, findCompanies, findTopics, lookupCompany } from "../lib/companies"
-import { CONTEXTS, type PromptPart } from "../lib/context"
+import { COMPANIES, type Company, findCompanies, findTopics, getCompany, lookupCompany } from "../lib/companies"
+import { CONTEXTS, contextFor, type PromptPart } from "../lib/context"
+import { candidates, checkName } from "../lib/live"
 import { brandProps, CompanyLogo } from "./company-pill"
 import { COMPARE, ContextPanel } from "./context-panel"
 import { useTopicHighlights } from "./use-topic-highlights"
@@ -37,7 +38,6 @@ type Props = {
 
 type CardPayload = { tokenId: string; companyId: string }
 
-const companyById = new Map(COMPANIES.map((c) => [c.id, c]))
 
 const companyIds = (value: TokenInputValue) =>
   new Set(value.flatMap((s) => (typeof s !== "string" && s.type === "company" ? [s.value] : [])))
@@ -111,9 +111,11 @@ export function HighlightComposer({ onSend, started }: Props) {
     return () => cancelAnimationFrame(frame)
   }, [prompt])
 
-  const underlines = useTopicHighlights(fieldRef, value)
+  // Names being checked with Exa right now, shown with a soft highlight.
+  const [checking, setChecking] = React.useState<string[]>([])
+  const underlines = useTopicHighlights(fieldRef, value, checking)
 
-  const detected = [...companyIds(value)].map((id) => companyById.get(id)!)
+  const detected = [...companyIds(value)].map((id) => getCompany(id)!)
   const empty = !value.some((s) => typeof s !== "string" || s.trim())
 
   const text = value.map((s) => (typeof s === "string" ? s : " ")).join("")
@@ -122,7 +124,7 @@ export function HighlightComposer({ onSend, started }: Props) {
   const latestTopic = topicMatches.at(-1)?.item.toLowerCase()
 
   const [panelIds, closePanel] = usePanelCompanies(detected.map((c) => c.id))
-  const panelCompanies = panelIds.map((id) => companyById.get(id)!).filter(Boolean)
+  const panelCompanies = panelIds.map((id) => getCompany(id)!).filter(Boolean)
   const [picked, setPicked] = React.useState<string | null>(null)
   const command = commandOf(value)
   const wantsCompare = command === "compare" || /\b(compare|vs\.?|versus)\b/i.test(text)
@@ -292,6 +294,20 @@ export function HighlightComposer({ onSend, started }: Props) {
     if (last && last.end === valueLength(current)) convertToEnd([last])
   }
 
+  // Names the built-in list doesn't know are checked with Exa once typing pauses. A company that
+  // comes back turns into a pill like any other, as long as the caret is still at the end.
+  function lookUpUnknown() {
+    const text = prompt.getValue().map((s) => (typeof s === "string" ? s : " ")).join("")
+    for (const name of candidates(text).slice(0, 4)) {
+      setChecking((prev) => (prev.includes(name) ? prev : [...prev, name]))
+      checkName(name).then((company) => {
+        setChecking((prev) => prev.filter((n) => n !== name))
+        if (!company || dismissed.current.has(company.id) || prompt.editor.composing() || !caretAtEnd()) return
+        convertToEnd(scan(prompt.getValue()).filter((hit) => hit.company.id === company.id))
+      })
+    }
+  }
+
   function detectPasted() {
     if (!caretAtEnd()) return
     convertToEnd(scan(prompt.getValue()))
@@ -328,7 +344,7 @@ export function HighlightComposer({ onSend, started }: Props) {
     const next: TokenInputValue = parts.map((part, i) => {
       if (typeof part === "string") return part
       if ("command" in part) return { id: `command-${part.command}-${tokenCount.current++}`, type: "command", value: part.command, label: part.command }
-      const company = companyById.get(part.company)!
+      const company = getCompany(part.company)!
       return tokenFor({ company, label: company.name, start: i, end: i }, true)
     })
     setPicked(null)
@@ -351,10 +367,14 @@ export function HighlightComposer({ onSend, started }: Props) {
     if (details.reason === "undo" || details.reason === "redo") return
     if (details.reason === "paste" || details.reason === "drop") {
       queueMicrotask(detectPasted)
+      idleTimer.current = setTimeout(lookUpUnknown, IDLE_MS)
       return
     }
     queueMicrotask(detectAtCaret)
-    idleTimer.current = setTimeout(detectAtEndWhenIdle, IDLE_MS)
+    idleTimer.current = setTimeout(() => {
+      detectAtEndWhenIdle()
+      lookUpUnknown()
+    }, IDLE_MS)
   }
 
   // Cmd+Z (or Escape, for a moment) straight after a conversion turns that pill back into text in one
@@ -392,7 +412,7 @@ export function HighlightComposer({ onSend, started }: Props) {
     if (empty) return
     clearTimeout(idleTimer.current)
     const sent = withCompanyTokens(prompt.getValue())
-    const ids = [...companyIds(sent)].filter((id) => CONTEXTS[id])
+    const ids = [...companyIds(sent)].filter((id) => getCompany(id))
     flip.current.skip = true
     onSend?.(sent, { companyIds: ids, topics: [...topics] }, () => {
       closePanel()
@@ -416,14 +436,14 @@ export function HighlightComposer({ onSend, started }: Props) {
           copy="label"
           getTokenDescription={(token) => {
             if (token.type === "command") return "command"
-            const company = companyById.get(token.value)
+            const company = getCompany(token.value)
             return company ? `company, ${company.description}` : token.type
           }}
           renderToken={(token) => {
             if (token.type === "command") {
               return <TokenInputToken className="command-pill">/{token.label}</TokenInputToken>
             }
-            const company = companyById.get(token.value)
+            const company = getCompany(token.value)
             return (
               <TokenInputToken
                 data-ready={token.data?.ready ? "" : undefined}
@@ -544,8 +564,8 @@ export function HighlightComposer({ onSend, started }: Props) {
 
 function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload; onShow: () => void; onRevert: () => void; onSwap: (company: Company) => void }) {
   const [choosing, setChoosing] = React.useState(false)
-  const company = companyById.get(payload.companyId)
-  const context = CONTEXTS[payload.companyId]
+  const company = getCompany(payload.companyId)
+  const context = contextFor(payload.companyId)
   if (!company) return null
   if (choosing) {
     return (
@@ -568,11 +588,13 @@ function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload;
       <div className="pill-card-identity">
         <CompanyLogo company={company} />
         <PopoverTitle className="pill-card-title">{context?.name ?? company.name}</PopoverTitle>
-        {context && <span className="context-badge">{context.badge}</span>}
+        {(context?.badge ?? company.tickers?.[0]) && <span className="context-badge">{context?.badge ?? company.tickers?.[0]}</span>}
       </div>
       <PopoverDescription className="pill-card-description">
         {company.description}
-        {context && ` · ${context.stats.label}: ${context.stats.title}, ${context.stats.meta.split(" · ")[0]}`}
+        {company.live
+          ? ` · ${company.live.exchange}: ${company.tickers?.[0]} · found live`
+          : context && ` · ${context.stats.label}: ${context.stats.title}, ${context.stats.meta.split(" · ")[0]}`}
       </PopoverDescription>
       <div className="pill-card-actions">
         <Button className="pill-card-action" data-primary="" onClick={onShow}>

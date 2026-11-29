@@ -1,5 +1,8 @@
-export type ContextKind = "listed" | "private" | "project"
-export type StatRow = { label: string; value: string; change?: number; topics?: string[] }
+import { type Company, getCompany } from "./companies"
+import type { NewsItem } from "./exa"
+
+export type ContextKind = "listed" | "private" | "project" | "live"
+export type StatRow = { label: string; value: string; change?: number; topics?: string[]; url?: string }
 export type PromptPart = string | { company: string } | { command: string }
 export type ContextAction = { label: string; prompt: PromptPart[]; topics?: string[] }
 
@@ -9,7 +12,7 @@ export type CompanyContext = {
   name: string
   badge: string
   feature: { label: string; title: string; meta: string; summary: string; topicLines?: Record<string, string> }
-  stats: { label: string; title: string; meta: string; rows: [StatRow, StatRow, StatRow] }
+  stats: { label: string; title: string; meta: string; rows: StatRow[] }
   visual: {
     title: string
     meta: string
@@ -547,13 +550,67 @@ export const CONTEXTS: Record<string, CompanyContext> = {
 }
 
 const cache = new Map<string, Promise<CompanyContext>>()
+const loaded = new Map<string, CompanyContext>()
 
-// Stands in for the real context API: async, cached per company.
+/** Context for a company: sample data for the built-in list, live news from Exa for the rest. Cached per company. */
 export function loadContext(id: string): Promise<CompanyContext> {
   let pending = cache.get(id)
   if (!pending) {
-    pending = new Promise((resolve) => setTimeout(() => resolve(CONTEXTS[id]), 500 + Math.random() * 300))
+    const company = getCompany(id)
+    pending = (company?.live ? liveContext(company) : delay(CONTEXTS[id], 500 + Math.random() * 300)).then((context) => {
+      loaded.set(id, context)
+      return context
+    })
     cache.set(id, pending)
   }
   return pending
+}
+
+/** The context already loaded for a company, if any. */
+export const contextFor = (id: string): CompanyContext | undefined => CONTEXTS[id] ?? loaded.get(id)
+
+const delay = <T,>(value: T, ms: number) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
+
+async function liveContext(company: Company): Promise<CompanyContext> {
+  const ticker = company.tickers?.[0] ?? ""
+  const params = new URLSearchParams({ name: company.name, ticker })
+  const items: NewsItem[] = await fetch(`/api/news?${params}`)
+    .then((r) => (r.ok ? r.json() : { items: [] }))
+    .then((d) => d.items ?? [])
+    .catch(() => [])
+  const [top, ...rest] = items
+  // The picture card shows a different story than the headline when one has an image.
+  const pictured = rest.find((item) => item.image) ?? (top?.image ? top : undefined)
+  const id = company.id
+  return {
+    companyId: id,
+    kind: "live",
+    name: company.name,
+    badge: ticker,
+    feature: top
+      ? { label: "Latest news", title: top.title, meta: `${top.source} · ${ago(top.publishedDate)}`, summary: top.highlight ?? "" }
+      : { label: "Latest news", title: "Nothing in the past month", meta: "Exa", summary: "" },
+    stats: {
+      label: "In the news",
+      title: "Past 30 days",
+      meta: `${items.length} articles`,
+      rows: rest.slice(0, 4).map((item) => ({ label: item.title, value: item.source, url: item.url })),
+    },
+    visual: pictured
+      ? { title: pictured.title, meta: `${pictured.source} · ${ago(pictured.publishedDate)}`, image: pictured.image }
+      : { title: company.name, meta: company.live?.domain ?? "" },
+    actions: [
+      { label: "Summarize the news", prompt: ["Summarize this month's news about ", c(id)] },
+      { label: "What's moving the stock", prompt: ["What's been moving ", c(id), " stock lately?"] },
+      { label: "Next earnings", prompt: ["When does ", c(id), " report next, and what's expected?"] },
+    ],
+  }
+}
+
+function ago(date?: string) {
+  if (!date) return "recently"
+  const days = Math.floor((Date.now() - new Date(date).getTime()) / 86_400_000)
+  if (days <= 0) return "today"
+  if (days === 1) return "yesterday"
+  return days < 7 ? `${days} days ago` : new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 }

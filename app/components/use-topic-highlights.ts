@@ -5,7 +5,10 @@ export type Underline = { left: number; top: number; width: number }
 
 const EDITOR = '[data-slot="token-input-editor"]'
 
-function topicRanges(editor: Element) {
+type Span = { start: number; end: number }
+
+// Ranges in the editor's plain text (pills skipped) for each span `find` returns.
+function rangesIn(editor: Element, find: (text: string) => Span[]) {
   const nodes: { node: Text; start: number }[] = []
   let text = ""
   const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, {
@@ -22,7 +25,7 @@ function topicRanges(editor: Element) {
     const entry = nodes.findLast((n) => n.start <= offset)!
     return [entry.node, offset - entry.start] as const
   }
-  return findTopics(text).map(({ start, end }) => {
+  return find(text).map(({ start, end }) => {
     const range = new Range()
     range.setStart(...locate(start))
     range.setEnd(...locate(end))
@@ -33,9 +36,20 @@ function topicRanges(editor: Element) {
 // The CSS Custom Highlight API paints the fill without touching the editor's DOM, so the
 // token input keeps its selection, undo and input-method handling. Chrome ignores underline
 // offset for ::highlight, so the underline is drawn as separate lines measured from the ranges.
-export function useTopicHighlights(root: React.RefObject<HTMLElement | null>, deps: unknown) {
+function occurrences(words: string[]) {
+  return (text: string) =>
+    words.flatMap((word) => {
+      const spans: Span[] = []
+      for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) spans.push({ start: at, end: at + word.length })
+      return spans
+    })
+}
+
+/** Highlights topics (fill plus a drawn underline) and the names in `checking` (fill only). */
+export function useTopicHighlights(root: React.RefObject<HTMLElement | null>, deps: unknown, checking: string[] = []) {
   const [underlines, setUnderlines] = React.useState<Underline[]>([])
   const ranges = React.useRef<Range[]>([])
+  const checkingKey = checking.join("\n")
 
   const measure = React.useCallback(() => {
     const overlay = root.current?.querySelector(".topic-underlines")
@@ -57,14 +71,15 @@ export function useTopicHighlights(root: React.RefObject<HTMLElement | null>, de
     const frame = requestAnimationFrame(() => {
       const editor = root.current?.querySelector(EDITOR)
       if (!editor) return
-      ranges.current = topicRanges(editor)
+      ranges.current = rangesIn(editor, findTopics)
       if (typeof CSS !== "undefined" && "highlights" in CSS) {
         CSS.highlights.set("topic", new Highlight(...ranges.current))
+        CSS.highlights.set("checking", new Highlight(...rangesIn(editor, occurrences(checkingKey ? checkingKey.split("\n") : []))))
       }
       measure()
     })
     return () => cancelAnimationFrame(frame)
-  }, [root, deps, measure])
+  }, [root, deps, checkingKey, measure])
 
   React.useEffect(() => {
     const editor = root.current?.querySelector(EDITOR)
@@ -79,6 +94,7 @@ export function useTopicHighlights(root: React.RefObject<HTMLElement | null>, de
       observer.disconnect()
       for (const event of events) editor.removeEventListener(event, measure)
       CSS.highlights?.delete("topic")
+      CSS.highlights?.delete("checking")
     }
   }, [root, measure])
 

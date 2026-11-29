@@ -65,6 +65,14 @@ function Change({ value }: { value: number }) {
 }
 
 function Row({ row, topics }: { row: StatRow; topics: Set<string> }) {
+  if (row.url) {
+    return (
+      <a className="context-row" data-link="" href={row.url} target="_blank" rel="noreferrer">
+        <span className="context-row-label">{row.label}</span>
+        <span className="context-row-value">{row.value}</span>
+      </a>
+    )
+  }
   return (
     <div className="context-row" data-on={hasTopic(topics, row.topics) ? "" : undefined}>
       <span>{row.label}</span>
@@ -265,8 +273,8 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
         {companies.length === 1 ? (
           <div className="context-identity" aria-hidden="true">
             <CompanyLogo company={activeCompany} />
-            <span className="context-name">{CONTEXTS[activeCompany.id]?.name ?? activeCompany.name}</span>
-            <span className="context-badge">{CONTEXTS[activeCompany.id]?.badge}</span>
+            <span className="context-name">{context?.name ?? CONTEXTS[activeCompany.id]?.name ?? activeCompany.name}</span>
+            <span className="context-badge">{CONTEXTS[activeCompany.id]?.badge ?? activeCompany.tickers?.[0]}</span>
           </div>
         ) : (
           <Tabs value={showingCompare ? COMPARE : activeCompany.id} onValueChange={(v) => v && onActiveChange(v)} activation="automatic">
@@ -308,7 +316,7 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
           ))}
         </Toolbar>
       )}
-      <p className="context-note">Sample data</p>
+      <p className="context-note">{context?.kind === "live" ? "Live news from Exa" : "Sample data"}</p>
     </section>
   )
 }

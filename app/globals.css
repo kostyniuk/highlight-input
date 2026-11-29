@@ -1200,3 +1200,32 @@ body {
     animation: none;
   }
 }
+
+/* A name being checked with Exa: a soft fill until it comes back as a company or not. */
+::highlight(checking) {
+  background-color: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.context-row[data-link] {
+  align-items: baseline;
+  font-variant-numeric: normal; /* tabular figures widen hyphens: "Rolls - Royce" */
+  color: inherit;
+  text-decoration: none;
+}
+
+.context-row[data-link]:hover .context-row-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.context-row-label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.context-row[data-link] .context-row-value {
+  color: var(--text-muted);
+  font-size: 12px;
+}

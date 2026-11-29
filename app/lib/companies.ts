@@ -9,6 +9,8 @@ export type Company = {
   aliases: string[]
   // Matched as cashtags in any case ($nvda) and bare in capitals only (NVDA), so "spot" stays a word.
   tickers?: string[]
+  // Found through Exa rather than the built-in list.
+  live?: { exchange: string; domain: string }
 }
 
 export type Match<T> = {
@@ -91,17 +93,35 @@ function matcher<T>(entries: [string, T][], { exactCase = false } = {}) {
     }))
 }
 
-const findNames = matcher(
-  COMPANIES.flatMap((c) => [...c.aliases, ...(c.tickers ?? []).map((t) => `$${t}`)].map((a) => [a, c] as [string, Company]))
-)
+function companyFinders(companies: Company[]) {
+  return {
+    names: matcher(companies.flatMap((c) => [...c.aliases, ...(c.tickers ?? []).map((t) => `$${t}`)].map((a) => [a, c] as [string, Company]))),
+    bareTickers: matcher(
+      companies.flatMap((c) => (c.tickers ?? []).map((t) => [t, c] as [string, Company])),
+      { exactCase: true }
+    ),
+  }
+}
 
-const findBareTickers = matcher(
-  COMPANIES.flatMap((c) => (c.tickers ?? []).map((t) => [t, c] as [string, Company])),
-  { exactCase: true }
-)
+// The built-in list, plus companies found live while the page is open.
+const byId = new Map(COMPANIES.map((c) => [c.id, c]))
+let finders = companyFinders(COMPANIES)
+
+export const getCompany = (id: string) => byId.get(id)
+
+export function addCompany(company: Company) {
+  const existing = byId.get(company.id)
+  if (existing) {
+    existing.aliases = [...new Set([...existing.aliases, ...company.aliases])]
+  } else {
+    byId.set(company.id, company)
+  }
+  finders = companyFinders([...byId.values()])
+  return byId.get(company.id)!
+}
 
 export function findCompanies(text: string): Match<Company>[] {
-  const all = [...findNames(text), ...findBareTickers(text)].sort((a, b) => a.start - b.start || b.end - a.end)
+  const all = [...finders.names(text), ...finders.bareTickers(text)].sort((a, b) => a.start - b.start || b.end - a.end)
   // "$NVDA" also contains the bare ticker, and "AMD" is both a name and a ticker: keep the first, longest match.
   return all.filter((m, i) => !all.slice(0, i).some((prev) => m.start < prev.end))
 }
