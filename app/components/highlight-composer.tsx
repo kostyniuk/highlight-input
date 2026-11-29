@@ -104,6 +104,13 @@ export function HighlightComposer({ onSend, started }: Props) {
   const tokenCount = React.useRef(0)
   const idleTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  // Ready to type on desktop. Not on touch screens, where focus would open the keyboard over the page.
+  React.useEffect(() => {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return
+    const frame = requestAnimationFrame(() => prompt.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [prompt])
+
   const underlines = useTopicHighlights(fieldRef, value)
 
   const detected = [...companyIds(value)].map((id) => companyById.get(id)!)
