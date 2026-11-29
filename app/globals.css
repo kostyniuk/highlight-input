@@ -1229,3 +1229,26 @@ body {
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* "Live" (Exa) or "Sample" on each example question. */
+.example-tag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 7%, transparent);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+
+  &[data-live] {
+    background: color-mix(in oklab, var(--up) 14%, transparent);
+    color: var(--up);
+  }
+}
+
+.examples-note {
+  max-width: 440px;
+  margin-top: -4px;
+  text-align: center;
+  text-wrap: balance;
+}

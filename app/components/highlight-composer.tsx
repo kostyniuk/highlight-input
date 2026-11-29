@@ -49,10 +49,11 @@ export const COMMANDS = [
   { value: "mentions", hint: "Where a topic was mentioned", icon: "M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" },
 ]
 
-const EXAMPLES: { label: string; prompt: PromptPart[] }[] = [
-  { label: "What did Tesla say about pricing?", prompt: ["What did ", { company: "tesla" }, " say about pricing?"] },
-  { label: "/compare Netflix vs Spotify on margins", prompt: [{ command: "compare" }, " ", { company: "netflix" }, " vs ", { company: "spotify" }, " on margins"] },
-  { label: "/consensus NVIDIA", prompt: [{ command: "consensus" }, " ", { company: "nvidia" }, " "] },
+// Live examples use companies Exa finds while you type: Anthropic is plain text until Exa checks it.
+const EXAMPLES: { label: string; prompt: PromptPart[]; live: boolean }[] = [
+  { label: "How is Anthropic doing since the IPO?", prompt: ["How is Anthropic doing since the IPO?"], live: true },
+  { label: "What has Vercel shipped lately?", prompt: ["What has ", { company: "vercel" }, " shipped lately?"], live: true },
+  { label: "/compare Netflix vs Spotify on margins", prompt: [{ command: "compare" }, " ", { company: "netflix" }, " vs ", { company: "spotify" }, " on margins"], live: false },
 ]
 
 const commandOf = (value: TokenInputValue) =>
@@ -351,7 +352,10 @@ export function HighlightComposer({ onSend, started }: Props) {
     })
     setPicked(null)
     prompt.setValue(next, { reason: "imperative" })
-    requestAnimationFrame(() => prompt.focus({ at: "end" }))
+    requestAnimationFrame(() => {
+      prompt.focus({ at: "end" })
+      lookUpUnknown()
+    })
   }
 
   function handleChange(next: TokenInputValue, details: TokenInputValueChangeDetails) {
@@ -515,11 +519,17 @@ export function HighlightComposer({ onSend, started }: Props) {
             {EXAMPLES.map((example, i) => (
               <ToolbarButton key={example.label} className="example" style={{ "--i": i } as React.CSSProperties} onClick={() => applyAction(example.prompt)}>
                 {example.label}
+                <span className="example-tag" data-live={example.live ? "" : undefined}>
+                  {example.live ? "Live" : "Sample"}
+                </span>
               </ToolbarButton>
             ))}
           </Toolbar>
           <p className="examples-tip">
             Type <kbd>/</kbd> for commands like <span className="command-pill">/compare</span>
+          </p>
+          <p className="examples-tip examples-note">
+            Netflix, Spotify and the other built-in companies use sample data for this demo. Vercel and any other listed company come live from Exa.
           </p>
         </div>
       )}
