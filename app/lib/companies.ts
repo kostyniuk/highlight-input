@@ -9,7 +9,7 @@ export type Company = {
   aliases: string[]
   // Matched as cashtags in any case ($nvda) and bare in capitals only (NVDA), so "spot" stays a word.
   tickers?: string[]
-  // Found through Exa rather than the built-in list.
+  // Context comes live from Exa: companies found while typing, and built-in ones without sample data.
   live?: { exchange: string; domain: string }
 }
 
@@ -31,6 +31,8 @@ export const COMPANIES: Company[] = [
   { id: "airbnb", name: "Airbnb", description: "Travel marketplace", logo: "/logos/airbnb.svg", brand: "#FF5A5F", ink: "#c51a30", aliases: ["Airbnb"], tickers: ["ABNB"] },
   { id: "shadcn", name: "shadcn/ui", description: "UI component library", logo: "/logos/shadcn.svg", brand: "#09090B", ink: "#18181b", neutral: true, aliases: ["shadcn/ui", "shadcn"] },
   { id: "nextjs", name: "Next.js", description: "React framework by Vercel", logo: "/logos/nextjs.svg", brand: "#000000", ink: "#18181b", neutral: true, aliases: ["Next.js", "NextJS"] },
+  // Private, so no ticker or sample earnings: its panel shows live news from Exa.
+  { id: "vercel", name: "Vercel", description: "Frontend cloud", logo: "/logos/vercel.svg", brand: "#000000", ink: "#18181b", neutral: true, aliases: ["Vercel"], live: { exchange: "Private", domain: "vercel.com" } },
   { id: "microsoft", name: "Microsoft", description: "Software and cloud", logo: "/logos/microsoft.svg", brand: "#0078D4", ink: "#0067b8", aliases: ["Microsoft"], tickers: ["MSFT"] },
   { id: "amazon", name: "Amazon", description: "E-commerce and cloud", logo: "/logos/amazon.svg", brand: "#FF9900", ink: "#a85a00", aliases: ["Amazon"], tickers: ["AMZN"] },
   { id: "alphabet", name: "Alphabet", description: "Search, ads and cloud", logo: "/logos/alphabet.svg", brand: "#4285F4", ink: "#1a5fd0", aliases: ["Alphabet", "Google"], tickers: ["GOOGL", "GOOG"] },

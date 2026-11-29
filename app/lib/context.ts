@@ -584,7 +584,7 @@ async function liveContext(company: Company): Promise<CompanyContext> {
     companyId: id,
     kind: "live",
     name: company.name,
-    badge: ticker,
+    badge: ticker || (company.live?.exchange ?? ""),
     feature: top
       ? { label: "Latest news", title: top.title, meta: `${top.source} · ${ago(top.publishedDate)}`, summary: top.highlight ?? "" }
       : { label: "Latest news", title: response?.ok ? "Nothing in the past month" : "News is unavailable right now", meta: "Exa", summary: "" },
@@ -597,11 +597,17 @@ async function liveContext(company: Company): Promise<CompanyContext> {
     visual: pictured
       ? { title: pictured.title, meta: `${pictured.source} · ${ago(pictured.publishedDate)}`, image: pictured.image }
       : { title: company.name, meta: company.live?.domain ?? "" },
-    actions: [
-      { label: "Summarize the news", prompt: ["Summarize this month's news about ", c(id)] },
-      { label: "What's moving the stock", prompt: ["What's been moving ", c(id), " stock lately?"] },
-      { label: "Next earnings", prompt: ["When does ", c(id), " report next, and what's expected?"] },
-    ],
+    actions: ticker
+      ? [
+          { label: "Summarize the news", prompt: ["Summarize this month's news about ", c(id)] },
+          { label: "What's moving the stock", prompt: ["What's been moving ", c(id), " stock lately?"] },
+          { label: "Next earnings", prompt: ["When does ", c(id), " report next, and what's expected?"] },
+        ]
+      : [
+          { label: "Summarize the news", prompt: ["Summarize this month's news about ", c(id)] },
+          { label: "Recent launches", prompt: ["What has ", c(id), " launched lately?"] },
+          { label: "Competitors", prompt: ["Who does ", c(id), " compete with?"] },
+        ],
   }
 }
 

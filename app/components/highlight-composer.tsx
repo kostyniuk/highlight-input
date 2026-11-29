@@ -603,7 +603,9 @@ function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload;
       <PopoverDescription className="pill-card-description">
         {company.description}
         {company.live
-          ? ` · ${company.live.exchange}: ${company.tickers?.[0]} · found live`
+          ? company.tickers?.length
+            ? ` · ${company.live.exchange}: ${company.tickers[0]} · found live`
+            : ` · ${company.live.exchange} · live news`
           : context && ` · ${context.stats.label}: ${context.stats.title}, ${context.stats.meta.split(" · ")[0]}`}
       </PopoverDescription>
       <div className="pill-card-actions">

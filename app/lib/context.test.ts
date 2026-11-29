@@ -3,8 +3,8 @@ import { COMPANIES } from "./companies"
 import { CONTEXTS } from "./context"
 
 describe("mock context", () => {
-  test("every company has context with three stat rows and at least three actions", () => {
-    for (const company of COMPANIES) {
+  test("every company without live context has sample context with three stat rows and at least three actions", () => {
+    for (const company of COMPANIES.filter((c) => !c.live)) {
       const context = CONTEXTS[company.id]
       expect(context, company.id).toBeDefined()
       expect(context.stats.rows).toHaveLength(3)

@@ -107,7 +107,7 @@ export async function recentNews(name: string, ticker: string): Promise<NewsItem
   type Result = { results?: { title?: string; url: string; publishedDate?: string; image?: string; highlights?: string[] }[] }
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
   const data = await exa<Result>("/search", {
-    query: `${name} (${ticker}) company news`,
+    query: ticker ? `${name} (${ticker}) company news` : `${name} company news`,
     type: "auto",
     category: "news",
     numResults: 6,
@@ -116,7 +116,8 @@ export async function recentNews(name: string, ticker: string): Promise<NewsItem
   })
   const seen = new Set<string>()
   return (data.results ?? [])
-    .filter((r) => r.title)
+    // Drop topic pages such as "Anthropic | The Verge": a headline that is just the company's name.
+    .filter((r) => r.title && r.title.split(/\s+[|–—-]\s+/)[0].trim().toLowerCase() !== name.toLowerCase())
     .map((r) => ({
       title: cleanTitle(r.title!),
       url: r.url,
