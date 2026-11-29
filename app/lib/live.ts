@@ -19,19 +19,26 @@ const PHRASE = /\$[A-Za-z]{1,6}(?![\p{L}\p{N}])|(?<![\p{L}\p{N}$])\p{Lu}[\p{L}\p
 
 /** Words in `text` that might be a company the built-in list doesn't know: cashtags and capitalised names. */
 export function candidates(text: string): string[] {
-  const found = new Set<string>()
+  const found = new Map<string, string>() // by lower case, so "Youtube" and "YouTube" are one lookup
   for (const [match] of text.matchAll(PHRASE)) {
-    const words = match.split(" ").map((w) => w.replace(/[.'-]+$/, ""))
+    // "Rivian's" is looked up as Rivian, so the pill stops before the 's, like built-in names.
+    const words = match.split(" ").map((w) => w.replace(/['’]s$/, "").replace(/[.'’-]+$/, ""))
     while (words.length && SKIP.has(words[0].toLowerCase())) words.shift()
     while (words.length && SKIP.has(words.at(-1)!.toLowerCase())) words.pop()
     const phrase = words.join(" ")
-    if (phrase.replace(/^\$/, "").length < 2 || findCompanies(phrase).length) continue
-    found.add(phrase)
+    if (phrase.replace(/^\$/, "").length < 2 || findCompanies(phrase).length || rejected.has(phrase.toLowerCase())) continue
+    if (!found.has(phrase.toLowerCase())) found.set(phrase.toLowerCase(), phrase)
   }
-  return [...found]
+  return [...found.values()]
 }
 
+/** True once Exa has answered for `name`, either way; false while unchecked or after a failed lookup. */
+export const checked = (name: string) => rejected.has(name.toLowerCase()) || findCompanies(name).length > 0
+
 const lookups = new Map<string, Promise<Company | null>>()
+// Names Exa said aren't listed companies. Left out of candidates, so they don't take the place of
+// names further along the text that haven't been checked yet.
+const rejected = new Set<string>()
 let paused = false
 
 /** True after the server said live lookups are paused (no Exa key, or out of credits). */
@@ -48,7 +55,11 @@ export function checkName(text: string): Promise<Company | null> {
         if (!response.ok) throw new Error(String(response.status))
         return response.json() as Promise<{ company: LiveCompany | null }>
       })
-      .then(({ company }) => (company ? addCompany(toCompany(company, text)) : null))
+      .then(({ company }) => {
+        if (company) return addCompany(toCompany(company, text))
+        rejected.add(key)
+        return null
+      })
       .catch(() => {
         lookups.delete(key) // try again next time rather than remembering an outage
         return null

@@ -23,7 +23,7 @@ import {
 import * as React from "react"
 import { COMPANIES, type Company, findCompanies, findTopics, getCompany, lookupCompany } from "../lib/companies"
 import { CONTEXTS, contextFor, type PromptPart } from "../lib/context"
-import { candidates, checkName, lookupsPaused } from "../lib/live"
+import { candidates, checked, checkName, lookupsPaused } from "../lib/live"
 import { brandProps, CompanyLogo } from "./company-pill"
 import { COMPARE, ContextPanel } from "./context-panel"
 import { useTopicHighlights } from "./use-topic-highlights"
@@ -89,18 +89,25 @@ function usePanelCompanies(ids: string[]) {
 type Hit = { company: Company; label: string; start: number; end: number }
 
 const IDLE_MS = 600
+// What may follow a finished name: a space or punctuation, but not "&" or "/", which continue H&M or shadcn/ui.
+const NAME_END = /^[^\p{L}\p{N}&/]{1,2}$/u
 const ESCAPE_WINDOW_MS = 2500
 
-const valueLength = (value: TokenInputValue) =>
-  value.reduce((n, s) => n + (typeof s === "string" ? s.length : 1), 0)
+// Position of segment `index` in the editor's offsets, where a pill counts as one character.
+const offsetOf = (value: TokenInputValue, index: number) =>
+  value.slice(0, index).reduce((n, s) => n + (typeof s === "string" ? s.length : 1), 0)
+
+const valueLength = (value: TokenInputValue) => offsetOf(value, value.length)
 
 export function HighlightComposer({ onSend, started }: Props) {
   const [prompt] = React.useState(createTokenInputController)
   const [value, setValue] = React.useState<TokenInputValue>([])
   const fieldRef = React.useRef<HTMLDivElement>(null)
-  // Companies the user turned back into text; we don't re-detect them until the name leaves the text.
-  const dismissed = React.useRef(new Set<string>())
-  const lastConversion = React.useRef<{ id: string; escapable: boolean } | null>(null)
+  // Mentions the user turned back into text, as company id → how many of its first mentions to leave
+  // alone. Counting mentions, not companies, lets the same name typed again later become a pill.
+  const dismissed = React.useRef(new Map<string, number>())
+  // The pill made last; `atEnd` when it was the last thing in the text, so nothing follows it yet.
+  const lastConversion = React.useRef<{ id: string; escapable: boolean; atEnd: boolean } | null>(null)
   const escapeTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
   const tokenCount = React.useRef(0)
   const idleTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -166,6 +173,7 @@ export function HighlightComposer({ onSend, started }: Props) {
   )
 
   function scan(current: TokenInputValue): Hit[] {
+    const skip = skipper()
     const hits: Hit[] = []
     let offset = 0
     for (const segment of current) {
@@ -174,7 +182,7 @@ export function HighlightComposer({ onSend, started }: Props) {
         continue
       }
       for (const m of findCompanies(segment)) {
-        if (dismissed.current.has(m.item.id)) continue
+        if (skip(m.item.id)) continue
         hits.push({ company: m.item, label: segment.slice(m.start, m.end), start: offset + m.start, end: offset + m.end })
       }
       offset += segment.length
@@ -182,13 +190,24 @@ export function HighlightComposer({ onSend, started }: Props) {
     return hits
   }
 
+  // True for the first mentions of a company the user dismissed; call once per mention, in order.
+  function skipper() {
+    const seen = new Map<string, number>()
+    return (id: string) => {
+      const n = (seen.get(id) ?? 0) + 1
+      seen.set(id, n)
+      return n <= (dismissed.current.get(id) ?? 0)
+    }
+  }
+
   function withCompanyTokens(current: TokenInputValue): TokenInputValue {
+    const skip = skipper()
     return current.flatMap((segment) => {
       if (typeof segment !== "string") return [segment]
       const parts: TokenInputValue = []
       let cursor = 0
       for (const m of findCompanies(segment)) {
-        if (dismissed.current.has(m.item.id)) continue
+        if (skip(m.item.id)) continue
         const hit = { company: m.item, label: segment.slice(m.start, m.end), start: m.start, end: m.end }
         parts.push(segment.slice(cursor, m.start), tokenFor(hit, true))
         cursor = m.end
@@ -208,8 +227,8 @@ export function HighlightComposer({ onSend, started }: Props) {
     }
   }
 
-  function resolveLater(token: Token, company: Company) {
-    const conversion = { id: token.id!, escapable: true }
+  function resolveLater(token: Token, company: Company, atEnd = false) {
+    const conversion = { id: token.id!, escapable: true, atEnd }
     lastConversion.current = conversion
     clearTimeout(escapeTimer.current)
     escapeTimer.current = setTimeout(() => (conversion.escapable = false), ESCAPE_WINDOW_MS)
@@ -246,7 +265,8 @@ export function HighlightComposer({ onSend, started }: Props) {
       offset = segmentEnd
     }
     prompt.insert(content.filter((c) => c !== ""), { at: { start, end: offset }, reason: "imperative" })
-    for (const { token, company } of pending) resolveLater(token, company)
+    const endsText = hits.at(-1)!.end === offset
+    pending.forEach(({ token, company }, i) => resolveLater(token, company, endsText && i === pending.length - 1))
   }
 
   function caretAtEnd() {
@@ -264,21 +284,43 @@ export function HighlightComposer({ onSend, started }: Props) {
     const current = prompt.getValue()
 
     let offset = 0
+    let previous: Token | undefined
     for (const segment of current) {
       if (typeof segment !== "string") {
         offset += 1
+        previous = segment
         continue
       }
       const segmentStart = offset
       offset += segment.length
-      if (caret <= segmentStart || caret > offset) continue
+      if (caret <= segmentStart || caret > offset) {
+        previous = undefined
+        continue
+      }
 
       const before = segment.slice(0, caret - segmentStart)
+      const pill = previous?.type === "company" ? previous : undefined
+      // Letters straight after a pill: the name was converted mid-word (a pause in "Apple…ton"), so
+      // turn it back into text and let the word continue.
+      if (pill && /^[\p{L}\p{N}]+$/u.test(before)) {
+        prompt.insert([pill.label + before], { at: { start: segmentStart - 1, end: caret }, reason: "imperative" })
+        return
+      }
+      // A pill followed by the rest of a longer name ("Volvo" + " Cars"): grow the pill.
+      if (pill) {
+        const longer = findCompanies(pill.label + before)[0]
+        const tail = (pill.label + before).slice(longer?.end ?? 0)
+        if (longer?.start === 0 && longer.end > pill.label.length && longer.item.id === pill.value && NAME_END.test(tail)) {
+          const token = tokenFor({ company: longer.item, label: (pill.label + before).slice(0, longer.end), start: 0, end: 0 }, true)
+          prompt.insert([token, tail], { at: { start: segmentStart - 1, end: caret }, reason: "imperative" })
+          return
+        }
+      }
       const match = findCompanies(before).at(-1)
-      if (!match || dismissed.current.has(match.item.id)) return
+      if (!match || !scan(current).some((hit) => hit.start === segmentStart + match.start)) return
       // Only convert the name the user just finished, so the caret never jumps.
       const tail = before.slice(match.end)
-      if (!/^[^\p{L}\p{N}&/]{1,2}$/u.test(tail)) return
+      if (!NAME_END.test(tail)) return
 
       const hit = { company: match.item, label: before.slice(match.start, match.end), start: segmentStart + match.start, end: caret }
       const token = tokenFor(hit, false)
@@ -288,27 +330,40 @@ export function HighlightComposer({ onSend, started }: Props) {
     }
   }
 
-  // A name typed as the very last word has no space after it yet; convert it once typing pauses.
-  function detectAtEndWhenIdle() {
-    if (prompt.editor.composing() || !caretAtEnd()) return
-    const current = prompt.getValue()
-    const last = scan(current).at(-1)
-    if (last && last.end === valueLength(current)) convertToEnd([last])
+  // Once typing pauses, convert names the keystroke check missed: a name with nothing after it yet,
+  // or text that arrived in one go (dictation, autocorrect). With the caret at the end, every name;
+  // elsewhere only the name right before the caret, so the caret stays put.
+  function detectWhenIdle() {
+    const selection = prompt.editor.selection()
+    if (prompt.editor.composing() || !selection || selection.start !== selection.end) return
+    const hits = scan(prompt.getValue())
+    if (caretAtEnd()) return convertToEnd(hits)
+    const hit = hits.find((h) => h.end === selection.start)
+    if (!hit) return
+    const token = tokenFor(hit, false)
+    prompt.insert([token], { at: { start: hit.start, end: hit.end }, reason: "imperative" })
+    resolveLater(token, hit.company)
   }
 
   // Names the built-in list doesn't know are checked with Exa once typing pauses. A company that
   // comes back turns into a pill like any other, as long as the caret is still at the end.
   function lookUpUnknown() {
     const text = prompt.getValue().map((s) => (typeof s === "string" ? s : " ")).join("")
-    for (const name of candidates(text).slice(0, 4)) {
+    const batch = candidates(text).slice(0, 4)
+    const done = batch.map((name) => {
       setChecking((prev) => (prev.includes(name) ? prev : [...prev, name]))
-      checkName(name).then((company) => {
+      return checkName(name).then((company) => {
         setChecking((prev) => prev.filter((n) => n !== name))
         setPaused(lookupsPaused())
-        if (!company || dismissed.current.has(company.id) || prompt.editor.composing() || !caretAtEnd()) return
+        if (!company || prompt.editor.composing() || !caretAtEnd()) return
         convertToEnd(scan(prompt.getValue()).filter((hit) => hit.company.id === company.id))
       })
-    }
+    })
+    // A long text has more names than one batch: check the next ones without waiting for another
+    // pause. Only when Exa answered every name, so a failing lookup can't loop.
+    Promise.all(done).then(() => {
+      if (batch.length === 4 && batch.every(checked)) lookUpUnknown()
+    })
   }
 
   function detectPasted() {
@@ -321,7 +376,7 @@ export function HighlightComposer({ onSend, started }: Props) {
     const index = current.findIndex((s) => typeof s !== "string" && s.id === id)
     if (index < 0) return false
     const token = current[index] as Token
-    const start = current.slice(0, index).reduce((n, s) => n + (typeof s === "string" ? s.length : 1), 0)
+    const start = offsetOf(current, index)
     // Replacing through to the end keeps the caret at the end when that's where it was.
     const to = caretAtEnd() ? valueLength(current) : start + 1
     const rest = to > start + 1 ? current.slice(index + 1) : []
@@ -361,15 +416,24 @@ export function HighlightComposer({ onSend, started }: Props) {
   function handleChange(next: TokenInputValue, details: TokenInputValueChangeDetails) {
     const before = companyIds(value)
     const after = companyIds(next)
-    for (const id of before) if (!after.has(id)) dismissed.current.add(id)
-    const text = next.filter((s): s is string => typeof s === "string").join("")
-    const stillMentioned = new Set(findCompanies(text).map((m) => m.item.id))
-    for (const id of dismissed.current) if (!stillMentioned.has(id) && !after.has(id)) dismissed.current.delete(id)
+    const mentions = new Map<string, number>()
+    for (const segment of next) {
+      if (typeof segment === "string") for (const m of findCompanies(segment)) mentions.set(m.item.id, (mentions.get(m.item.id) ?? 0) + 1)
+    }
+    // A pill that turned back into text leaves its plain mentions alone; fewer mentions free them up.
+    for (const id of before) if (!after.has(id)) dismissed.current.set(id, mentions.get(id) ?? 0)
+    for (const [id, n] of dismissed.current) {
+      const now = mentions.get(id) ?? 0
+      if (now === 0) dismissed.current.delete(id)
+      else if (now < n) dismissed.current.set(id, now)
+    }
 
     setValue(next)
     clearTimeout(idleTimer.current)
     if (details.reason === "imperative") return
+    const fixed = afterNewPill(next)
     lastConversion.current = null
+    if (fixed) return
     if (details.reason === "undo" || details.reason === "redo") return
     if (details.reason === "paste" || details.reason === "drop") {
       queueMicrotask(detectPasted)
@@ -378,9 +442,36 @@ export function HighlightComposer({ onSend, started }: Props) {
     }
     queueMicrotask(detectAtCaret)
     idleTimer.current = setTimeout(() => {
-      detectAtEndWhenIdle()
+      detectWhenIdle()
       lookUpUnknown()
     }, IDLE_MS)
+  }
+
+  // The editor adds a space after a pill it inserts. That's wrong for a pill
+  // made at the end of the text while typing paused: "Apple" + "t" should keep going as "Applet…",
+  // punctuation should sit right after the name, and a space shouldn't double, or "Meta" + " Platforms"
+  // never reads as Meta Platforms.
+  function afterNewPill(next: TokenInputValue) {
+    const conversion = lastConversion.current
+    if (!conversion?.atEnd) return false
+    const at = (list: TokenInputValue) => list.findIndex((s) => typeof s !== "string" && s.id === conversion.id)
+    const i = at(next)
+    const was = at(value)
+    // Only the first keystroke after the pill: before it, just the space the editor adds (or nothing).
+    if (i < 0 || was < 0 || !["", " "].includes((value[was + 1] as string | undefined) ?? "")) return false
+    const after = typeof next[i + 1] === "string" ? (next[i + 1] as string) : ""
+    const start = offsetOf(next, i)
+    const token = next[i] as Token
+    if (/^ [\p{L}\p{N}]$/u.test(after)) {
+      queueMicrotask(() => prompt.insert([token.label + after.slice(1)], { at: { start, end: start + 1 + after.length }, reason: "imperative" }))
+      return true
+    }
+    // A typed space or punctuation replaces the editor's space: "Apple?" and "Spotify, Netflix", not "Apple ?".
+    if (after === "  " || /^ [^\p{L}\p{N}\s]$/u.test(after)) {
+      queueMicrotask(() => prompt.insert([after.slice(1)], { at: { start: start + 1, end: start + 1 + after.length }, reason: "imperative" }))
+      return true
+    }
+    return false
   }
 
   // Cmd+Z (or Escape, for a moment) straight after a conversion turns that pill back into text in one
