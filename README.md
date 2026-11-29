@@ -1,36 +1,19 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Highlight input
 
-## Getting Started
+A chat input that recognises companies, topics and commands as you type. UI only: company detection runs on a local list of 11 companies, and the context panel shows sample data.
 
-First, run the development server:
+- Company names turn into brand-coloured pills as you finish typing them. Press Escape or Cmd+Z right after to turn one back into text, or click a pill to change the match.
+- Topics such as "pricing" or "guidance" get a highlight and underline.
+- Type `/` for commands such as `/compare`.
+- A context panel opens with each company's latest event, consensus and a key slide, plus suggested questions.
 
-```bash
+Built with Next.js, [ui-sdk](https://www.npmjs.com/package/@ui-sdk/react) (TokenInput, TriggerMenu, Popover, Tabs, Toolbar) and the CSS Custom Highlight API.
+
+## Run
+
+```sh
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`npm test` runs the matcher and data tests.
