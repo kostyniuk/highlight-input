@@ -316,7 +316,8 @@ export function ContextPanel({ command, companies, topics, latestTopic, active, 
           ))}
         </Toolbar>
       )}
-      <p className="context-note">{context?.kind === "live" ? "Live news from Exa" : "Sample data"}</p>
+      {/* Decided by the company, not the loaded context, so live news never says "Sample data" while it loads. */}
+      <p className="context-note">{!showingCompare && activeCompany.live ? "Live news from Exa" : "Sample data"}</p>
     </section>
   )
 }
