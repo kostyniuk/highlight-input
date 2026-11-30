@@ -21,6 +21,8 @@ export type CompanyContext = {
     chart?: { heading: string; points: number[] }
   }
   actions: ContextAction[]
+  // Replaces "Live news from Exa" under the panel when the context isn't live news.
+  note?: string
 }
 
 const earnings = (revenue: [string, number], ebitda: [string, number], eps: [string, number], ebitLabel = "EBITDA est."): CompanyContext["stats"]["rows"] => [
@@ -576,11 +578,14 @@ async function liveContext(company: Company): Promise<CompanyContext> {
   const ticker = company.tickers?.[0] ?? ""
   const params = new URLSearchParams({ name: company.name, ticker })
   const response = await fetch(`/api/news?${params}`).catch(() => null)
+  const id = company.id
+  // Exa is paused (no key or out of credits): show the sample data instead, and say so.
+  const paused = response?.status === 503
+  if (paused && CONTEXTS[id]) return { ...CONTEXTS[id], note: "Sample data while live news is paused" }
   const items: NewsItem[] = response?.ok ? ((await response.json()).items ?? []) : []
   const [top, ...rest] = items
   // The picture card shows a different story than the headline when one has an image.
   const pictured = rest.find((item) => item.image) ?? (top?.image ? top : undefined)
-  const id = company.id
   return {
     companyId: id,
     kind: "live",
@@ -588,13 +593,29 @@ async function liveContext(company: Company): Promise<CompanyContext> {
     badge: ticker || CONTEXTS[id]?.badge || (company.live?.exchange ?? ""),
     feature: top
       ? { label: "Latest news", title: top.title, meta: `${top.source} · ${ago(top.publishedDate)}`, summary: top.highlight ?? "" }
-      : { label: "Latest news", title: response?.ok ? "Nothing in the past month" : "News is unavailable right now", meta: "Exa", summary: "" },
-    stats: {
-      label: "In the news",
-      title: "Past 30 days",
-      meta: `${items.length} articles`,
-      rows: rest.slice(0, 4).map((item) => ({ label: item.title, value: item.source, url: item.url })),
-    },
+      : {
+          label: "Latest news",
+          title: response?.ok ? "Nothing in the past month" : paused ? "Live news is paused" : "News is unavailable right now",
+          meta: paused ? company.description : "Exa",
+          summary: paused ? "News comes live from Exa, which is paused right now. The company details come from a saved list." : "",
+        },
+    stats: paused
+      ? {
+          label: "Company",
+          title: company.name,
+          meta: company.description,
+          rows: [
+            { label: "Ticker", value: ticker },
+            { label: "Exchange", value: company.live?.exchange ?? "" },
+            ...(company.live?.domain ? [{ label: "Website", value: company.live.domain, url: `https://${company.live.domain}` }] : []),
+          ],
+        }
+      : {
+          label: "In the news",
+          title: "Past 30 days",
+          meta: `${items.length} articles`,
+          rows: rest.slice(0, 4).map((item) => ({ label: item.title, value: item.source, url: item.url })),
+        },
     visual: pictured
       ? { title: pictured.title, meta: `${pictured.source} · ${ago(pictured.publishedDate)}`, image: pictured.image }
       : { title: company.name, meta: company.live?.domain ?? "" },
@@ -609,6 +630,7 @@ async function liveContext(company: Company): Promise<CompanyContext> {
           { label: "Recent launches", prompt: ["What has ", c(id), " launched lately?"] },
           { label: "Competitors", prompt: ["Who does ", c(id), " compete with?"] },
         ],
+    note: paused ? "Live news is paused" : undefined,
   }
 }
 

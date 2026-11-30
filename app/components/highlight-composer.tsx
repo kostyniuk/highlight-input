@@ -593,7 +593,7 @@ export function HighlightComposer({ onSend, started }: Props) {
           !panelOpen &&
           candidates(text).length > 0 && (
             <p className="composer-hint" role="status">
-              Live company lookup is paused. The built-in companies still work.
+              Live company lookup is paused. Built-in and some well-known companies still work.
             </p>
           )
         )}
@@ -705,7 +705,7 @@ function PillCard({ payload, onShow, onRevert, onSwap }: { payload: CardPayload;
         {company.description}
         {company.live?.exchange && ` · ${company.live.exchange}`}
         {company.tickers?.length ? ` · ${company.tickers[0]}` : ""}
-        {company.live && company.tickers?.length ? " · found live" : ""}
+        {company.live && company.tickers?.length ? (company.live.saved ? " · from a saved list" : " · found live") : ""}
       </PopoverDescription>
       <div className="pill-card-actions">
         <Button className="pill-card-action" data-primary="" onClick={onShow}>

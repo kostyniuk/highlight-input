@@ -41,7 +41,8 @@ const lookups = new Map<string, Promise<Company | null>>()
 const rejected = new Set<string>()
 let paused = false
 
-/** True after the server said live lookups are paused (no Exa key, or out of credits). */
+/** True after the server said live lookups are paused (no Exa key, or out of credits). Names on
+ * the server's saved list still come back as companies then. */
 export const lookupsPaused = () => paused
 
 /** Asks Exa whether `text` is a listed company; adds it to the known companies when it is. */
@@ -51,12 +52,13 @@ export function checkName(text: string): Promise<Company | null> {
   if (!pending) {
     pending = queued(() => fetch(`/api/company?q=${encodeURIComponent(text)}`))
       .then((response) => {
-        paused = response.status === 503
+        if (response.status === 503) paused = true
         if (!response.ok) throw new Error(String(response.status))
-        return response.json() as Promise<{ company: LiveCompany | null }>
+        return response.json() as Promise<{ company: LiveCompany | null; saved?: boolean; paused?: boolean }>
       })
-      .then(({ company }) => {
-        if (company) return addCompany(toCompany(company, text))
+      .then(({ company, saved, paused: nowPaused }) => {
+        paused = !!nowPaused
+        if (company) return addCompany(toCompany(company, text, saved))
         rejected.add(key)
         return null
       })
@@ -83,7 +85,7 @@ async function queued<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-function toCompany(c: LiveCompany, typed: string): Company {
+function toCompany(c: LiveCompany, typed: string, saved = false): Company {
   const alias = typed.replace(/^\$/, "")
   // "Netflix Studios" can come back as NFLX: treat it as another name for the company we know.
   const known = findCompanies(c.ticker).find((m) => m.start === 0 && m.end === c.ticker.length)?.item
@@ -98,6 +100,6 @@ function toCompany(c: LiveCompany, typed: string): Company {
     neutral: true,
     aliases: [...new Set([alias, c.name])].filter((a) => a.toUpperCase() !== c.ticker),
     tickers: [c.ticker],
-    live: { exchange: c.exchange, domain: c.domain },
+    live: { exchange: c.exchange, domain: c.domain, saved },
   }
 }

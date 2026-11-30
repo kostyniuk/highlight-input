@@ -10,7 +10,8 @@ export type Company = {
   // Matched as cashtags in any case ($nvda) and bare in capitals only (NVDA), so "spot" stays a word.
   tickers?: string[]
   // Context comes live from Exa: companies found while typing, and built-in ones without sample data.
-  live?: { exchange: string; domain: string }
+  // `saved` when it came from the saved list because Exa was unavailable.
+  live?: { exchange: string; domain: string; saved?: boolean }
 }
 
 export type Match<T> = {

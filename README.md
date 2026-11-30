@@ -18,4 +18,4 @@ vercel env pull   # EXA_API_KEY, from the Exa integration on Vercel
 npm run dev
 ```
 
-Without `EXA_API_KEY` the live lookup is off and everything else works. `npm test` runs the matcher and data tests.
+Without `EXA_API_KEY`, or when Exa is out of credits, names come from a saved list of about 50 well-known listed companies and panels show sample data, labelled as such. Anything Exa already answered is still served from the cache. `npm test` runs the matcher and data tests.
