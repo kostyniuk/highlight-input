@@ -1,7 +1,9 @@
-import { cacheLife } from "next/cache"
+import { unstable_cache } from "next/cache"
 
-// Server only: talks to Exa with the project's EXA_API_KEY. Results are cached per query,
-// so a name people type often is looked up once, not on every keystroke.
+// Server only: talks to Exa with the project's EXA_API_KEY. Results are cached per query in
+// Next's data cache, which every instance shares and which survives deploys, so each name
+// and news query costs Exa credits about once per cache period. ("use cache" entries live in
+// one instance's memory and are dropped on every deploy.) Errors are never cached.
 
 export type LiveCompany = {
   name: string
@@ -37,8 +39,7 @@ const COMPANY_SCHEMA = {
 const PAUSE_MS = 10 * 60 * 1000
 let pausedUntil = 0
 
-/** False when Exa can't be used: no key, or out of credits recently. Checked outside the cached
- * functions, because errors crossing the "use cache" boundary lose their message in production. */
+/** False when Exa can't be used: no key, or out of credits recently. */
 export const exaReady = () => !!process.env.EXA_API_KEY && Date.now() >= pausedUntil
 
 // Throws instead of returning nothing, so a missing key or an Exa outage is never cached as "no match".
@@ -67,9 +68,12 @@ async function exa<T>(path: string, body: object): Promise<T> {
 const bare = (s: string) => s.replace(/^\$/, "").toLowerCase()
 
 /** Is `text` a listed company? Returns its name, ticker and website, or null. */
-export async function findListedCompany(text: string): Promise<LiveCompany | null> {
-  "use cache"
-  cacheLife("days")
+export const findListedCompany = unstable_cache(lookUpCompany, ["exa-company"], { revalidate: 7 * 24 * 3600 })
+
+/** The latest news about a company from the past month, newest first. */
+export const recentNews = unstable_cache(fetchNews, ["exa-news"], { revalidate: 12 * 3600 })
+
+async function lookUpCompany(text: string): Promise<LiveCompany | null> {
   type Result = { output?: { content?: Record<string, unknown> }; results?: { url: string }[] }
   const cashtag = text.startsWith("$") ? text.slice(1).toUpperCase() : null
   const data = await exa<Result>("/search", {
@@ -100,10 +104,7 @@ export async function findListedCompany(text: string): Promise<LiveCompany | nul
   }
 }
 
-/** The latest news about a company from the past month, newest first. */
-export async function recentNews(name: string, ticker: string): Promise<NewsItem[]> {
-  "use cache"
-  cacheLife({ stale: 300, revalidate: 12 * 3600, expire: 24 * 3600 })
+async function fetchNews(name: string, ticker: string): Promise<NewsItem[]> {
   type Result = { results?: { title?: string; url: string; publishedDate?: string; image?: string; highlights?: string[] }[] }
   const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()
   const data = await exa<Result>("/search", {
