@@ -16,6 +16,7 @@ import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resiza
 import { THREAD } from "./thread-data"
 import { MessageView } from "./message-view"
 import { NotesPanel, dropIndexAt, sourceLabel } from "./notes-panel"
+import { TurnRail, type Turn } from "./turn-rail"
 import { NOTE_COLORS, type Note, type Mark, type Part } from "./types"
 
 type Pending = { parts: Part[]; text: string; range: Range }
@@ -216,6 +217,13 @@ export function ThreadNotes() {
     [reveal]
   )
 
+  const toTurn = useCallback((t: Turn) => {
+    const el = document.getElementById(t.ids[0])
+    const sc = scroller.current
+    if (!el || !sc) return
+    scrollWithin(sc, el, "top")
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
@@ -295,6 +303,7 @@ export function ThreadNotes() {
                 </span>
               </div>
             </div>
+            <TurnRail scroller={scroller} notes={notes} onSelect={toTurn} />
           </div>
         </ResizablePanel>
         <ResizableHandle aria-label="Resize notes" className="handle" />
