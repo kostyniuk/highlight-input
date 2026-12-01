@@ -157,7 +157,7 @@ export function ThreadNotes() {
     if (!parts.length) return setPending(null)
     const text = parts
       .map((pt) => scroller.current!.querySelector(`[data-block="${pt.msgId}:${pt.block}"]`)!.textContent!.slice(pt.start, pt.end))
-      .join("\n\n")
+      .join("\n")
     setPending({ parts, text, range: range.cloneRange() })
   }, [])
 
@@ -329,7 +329,7 @@ export function ThreadNotes() {
       </Resizable>
 
       <div ref={dragSource} className="drag-source" data-color={nextColor} hidden aria-hidden="true">
-        {pending && (pending.text.length > 150 ? `${pending.text.slice(0, 150).trimEnd()}…` : pending.text)}
+        {pending?.text}
       </div>
 
       <Popover
