@@ -114,6 +114,10 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(3px); } }
 .pop-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--on-text); height: 30px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
 .pop-btn:hover { background: color-mix(in srgb, var(--on-text) 14%, transparent); }
+.sel-pop[data-lifted] { visibility: hidden; }
+.pop-grip { display: inline-grid; place-items: center; width: 22px; height: 30px; border: 0; border-radius: 6px; background: transparent; color: color-mix(in srgb, var(--on-text) 60%, transparent); cursor: grab; touch-action: none; }
+.pop-grip:hover { color: var(--on-text); background: color-mix(in srgb, var(--on-text) 14%, transparent); }
+.pop-grip:active { cursor: grabbing; }
 .pop-kbd { font: 500 11px/1 var(--font-sans); padding: 3px 5px; border-radius: 4px; color: color-mix(in srgb, var(--on-text) 70%, transparent); background: color-mix(in srgb, var(--on-text) 14%, transparent); }
 
 /* notes */
@@ -138,15 +142,19 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font-size: 14px; line-height: 1; display: inline-grid; place-items: center; }
 .icon-btn:hover { background: var(--gray-100); color: var(--text); }
 
-.card { display: flex; flex-direction: column; gap: 10px; padding: 12px 34px 12px 12px; cursor: pointer; touch-action: none; user-select: none; outline: none; }
-.card:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-.card > * { transition: opacity 0.12s 0.05s; }
+.card:has(.card-open:focus-visible) { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.card-open { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px 34px 12px 12px; cursor: pointer; transition: opacity 0.12s 0.05s; }
 .card[data-grabbed]:not([data-drag-preview]) { background: var(--gray-100); border-color: var(--border-strong); transition: background 0.12s 0.05s; }
 .card[data-grabbed]:not([data-drag-preview]) > * { opacity: 0; }
 .card[data-drag-preview] { box-shadow: var(--shadow-menu); border-color: var(--border-strong); rotate: -1deg; }
 .card[data-drop-before]::before { content: ""; position: absolute; left: 2px; right: 2px; top: -6px; height: 2px; border-radius: 2px; background: var(--text); }
-.card-remove { position: absolute; top: 8px; right: 8px; opacity: 0; transition: opacity 0.15s; }
-.card:hover .card-remove { opacity: 1; }
+.card-remove, .card-handle { position: absolute; right: 6px; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.card-remove { top: 6px; }
+.card-handle { bottom: 6px; cursor: grab; touch-action: none; }
+.card-handle:active, .card[data-grabbed] .card-handle { cursor: grabbing; }
+.card:hover :is(.card-remove, .card-handle), .card :is(.card-remove, .card-handle):focus-visible, .card[data-drag-preview] .card-handle { opacity: 1; }
+.card :is(.card-remove, .card-handle):focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (hover: none) { .card :is(.card-remove, .card-handle) { opacity: 1; } }
 .drop-line { height: 2px; border-radius: 2px; background: var(--text); margin: 0 2px; }
 
 .drag-source { position: fixed; z-index: 80; width: 240px; padding: 9px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)), 0 8px 20px -6px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5)); font-size: 13px; line-height: 1.5; color: var(--text); white-space: normal; overflow: hidden; pointer-events: none; }

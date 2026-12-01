@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { dragSelectionToNotes, inThreadView, pointOnSelection, scrollToMessage, selectText, threadScrollTop } from "./helpers"
 
-const notes = (page: Page) => page.getByRole("listbox", { name: "Notes" }).getByRole("option")
+const notes = (page: Page) => page.getByRole("list", { name: "Notes" }).getByRole("listitem")
 const currentTurn = (page: Page) => page.locator(".strip[aria-current]").getAttribute("data-turn")
 
 test.beforeEach(async ({ page }) => {
@@ -154,6 +154,27 @@ test.describe("notes", () => {
     await expect(page.locator("#m2 mark.kept").first()).toBeVisible()
   })
 
+  test("the grip beside Save note drags the selection into the panel", async ({ page }) => {
+    await selectText(page, "#m4 .msg-body p")
+    const grip = (await page.getByRole("button", { name: "Drag to Notes" }).boundingBox())!
+    const panel = (await page.getByRole("complementary", { name: "Notes" }).boundingBox())!
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + 30, grip.y + 20, { steps: 4 })
+    await expect(page.locator("[data-drag-preview].drag-source")).toBeVisible()
+    await page.mouse.move(panel.x + panel.width / 2, panel.y + 160, { steps: 20 })
+    await page.mouse.up()
+    await expect(notes(page)).toHaveCount(1)
+    await expect(page.locator("#m4 mark.kept").first()).toBeVisible()
+  })
+
+  test("pressing the grip without dragging keeps the selection", async ({ page }) => {
+    await selectText(page, "#m4 .msg-body p")
+    await page.getByRole("button", { name: "Drag to Notes" }).click()
+    await expect(page.getByRole("button", { name: "Save note" })).toBeVisible()
+    await expect(notes(page)).toHaveCount(0)
+  })
+
   test("a long selection stays inside the dragged card", async ({ page }) => {
     await selectText(page, "#m6 .msg-body p", "#m6 .msg-body p:nth-of-type(2)")
     const from = await pointOnSelection(page)
@@ -247,29 +268,46 @@ test.describe("notes", () => {
     await selectText(page, "#m4 .msg-body p")
     await page.keyboard.press("n")
     await expect(notes(page).first()).toContainText("That's expected.")
-    await notes(page).first().focus()
+    await notes(page).first().getByRole("button", { name: "Move note", exact: true }).focus()
     await page.keyboard.press("Space")
     await page.keyboard.press("ArrowDown")
     await page.keyboard.press("Space")
     await expect(notes(page).first()).toContainText("Start from the repo")
-    await notes(page).first().focus()
+    await notes(page).first().getByRole("button", { name: /^Note from/ }).focus()
     await page.keyboard.press("Delete")
     await expect(notes(page)).toHaveCount(1)
     await expect(page.locator("#m2 mark.kept")).toHaveCount(0)
   })
 
-  test("notes reorder by dragging", async ({ page }) => {
+  test("notes reorder by dragging their handle", async ({ page }) => {
+    await selectText(page, "#m2 .msg-body p")
+    await page.keyboard.press("n")
+    await selectText(page, "#m4 .msg-body p")
+    await page.keyboard.press("n")
+    await notes(page).nth(1).hover()
+    const handle = (await notes(page).nth(1).getByRole("button", { name: "Move note", exact: true }).boundingBox())!
+    const first = (await notes(page).nth(0).boundingBox())!
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let i = 1; i <= 20; i++) await page.mouse.move(x, y - (i * (y - first.y + 10)) / 20)
+    await page.mouse.up()
+    await expect(notes(page).first()).toContainText("Start from the repo")
+  })
+
+  test("dragging a note's text opens it instead of moving it", async ({ page }) => {
     await selectText(page, "#m2 .msg-body p")
     await page.keyboard.press("n")
     await selectText(page, "#m4 .msg-body p")
     await page.keyboard.press("n")
     const second = (await notes(page).nth(1).boundingBox())!
     const first = (await notes(page).nth(0).boundingBox())!
-    await page.mouse.move(second.x + 60, second.y + second.height / 2)
+    await page.mouse.move(second.x + 60, second.y + 20)
     await page.mouse.down()
-    for (let i = 1; i <= 20; i++) await page.mouse.move(second.x + 60, second.y + second.height / 2 - (i * (second.y - first.y + 10)) / 20)
+    for (let i = 1; i <= 20; i++) await page.mouse.move(second.x + 60, second.y + 20 - (i * (second.y - first.y + 10)) / 20)
     await page.mouse.up()
-    await expect(notes(page).first()).toContainText("Start from the repo")
+    await expect(notes(page).first()).toContainText("That's expected.")
   })
 
   test("the remove button deletes a note without opening it", async ({ page }) => {
@@ -371,7 +409,7 @@ test.describe("rich answers", () => {
     await page.reload()
     await selectText(page, "#m88 .msg-body p", "#m88 .msg-body p:last-of-type")
     await page.keyboard.press("n")
-    await expect(page.getByRole("listbox", { name: "Notes" }).getByRole("option")).toHaveCount(1)
+    await expect(page.getByRole("list", { name: "Notes" }).getByRole("listitem")).toHaveCount(1)
     await expect(page.locator("#m88 mark.kept").first()).toBeVisible()
   })
 })

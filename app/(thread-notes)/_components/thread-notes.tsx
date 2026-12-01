@@ -85,6 +85,7 @@ const THREADS = [
 export function ThreadNotes() {
   const [notes, setNotes] = useState<Note[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
+  const [lifted, setLifted] = useState(false)
   const [drop, setDrop] = useState<{ over: boolean; index: number } | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -166,12 +167,22 @@ export function ThreadNotes() {
   const onThreadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pending || e.button !== 0 || !onSelection(pending, e)) return
     e.preventDefault()
-    const p = pending
+    dragSelection(e.currentTarget, e.nativeEvent, pending, { clickClears: true })
+  }
+
+  // The grip beside Save note drags the same selection, for when it's long or hard to press.
+  const onGripPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!pending || e.button !== 0) return
+    e.preventDefault()
+    dragSelection(e.currentTarget, e.nativeEvent, pending, { clickClears: false })
+  }
+
+  const dragSelection = (el: HTMLElement, event: PointerEvent, p: Pending, { clickClears }: { clickClears: boolean }) => {
     const source = dragSource.current!
     let preview: DragPreview | undefined
     let target: { over: boolean; index: number } = { over: false, index: 0 }
     const scroll = createAutoScroll({ edge: 48, speed: 16, ignore: () => preview?.el })
-    bindDrag(e.currentTarget, e.nativeEvent, {
+    bindDrag(el, event, {
       threshold: dragThreshold,
       cancelOnEscape: true,
       onStart: (event) => {
@@ -181,7 +192,7 @@ export function ThreadNotes() {
         source.hidden = false
         preview = bindDragPreview(source, { x: event.clientX, y: event.clientY })
         source.hidden = true
-        setPending(null)
+        setLifted(true)
       },
       onMove: ({ x, y }) => {
         preview?.move(x, y)
@@ -198,11 +209,14 @@ export function ThreadNotes() {
         scroll.stop()
         preview?.remove()
         setDrop(null)
+        setLifted(false)
         const wasDragging = dragging.current
         dragging.current = false
         if (!wasDragging) {
-          window.getSelection()?.removeAllRanges()
-          setPending(null)
+          if (clickClears) {
+            window.getSelection()?.removeAllRanges()
+            setPending(null)
+          }
           return
         }
         if (!canceled && target.over) save(p, target.index)
@@ -347,8 +361,16 @@ export function ThreadNotes() {
           side="top"
           sideOffset={8}
           initialFocus="none"
+          data-lifted={lifted ? "" : undefined}
         >
           <PopoverTitle className="sr-only">Selected text</PopoverTitle>
+          <button type="button" className="pop-grip" aria-label="Drag to Notes" onPointerDown={onGripPointerDown} tabIndex={-1}>
+            <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true">
+              <circle cx="2.5" cy="2.5" r="1.25" /><circle cx="7.5" cy="2.5" r="1.25" />
+              <circle cx="2.5" cy="7" r="1.25" /><circle cx="7.5" cy="7" r="1.25" />
+              <circle cx="2.5" cy="11.5" r="1.25" /><circle cx="7.5" cy="11.5" r="1.25" />
+            </svg>
+          </button>
           <button type="button" className="pop-btn" aria-keyshortcuts="N" onClick={() => pending && save(pending)}>
             <span className="swatch" data-color={nextColor} aria-hidden="true" />
             Save note

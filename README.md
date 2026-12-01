@@ -23,15 +23,15 @@ Without `EXA_API_KEY`, or when Exa is out of credits, names come from a saved li
 
 ## Thread notes
 
-Keep what matters in a long AI chat. Select any part of the thread, even across paragraphs, code blocks and messages, and drag it into Notes, click Save note, or press N. Each note gets its own colour, keeps its highlight in the thread, and takes you back to where it was said when you click it.
+Keep what matters in a long AI chat. Select any part of the thread, even across paragraphs, code blocks and messages, and drag it into Notes (by the text or by the grip beside Save note), click Save note, or press N. Each note gets its own colour, keeps its highlight in the thread, and takes you back to where it was said when you click it.
 
-- **Notes panel:** drag notes to reorder them. On the keyboard, Space picks one up, arrows move it, Space drops it, Delete removes it and O opens it. J and K step through notes in thread order.
+- **Notes panel:** drag a note by its handle to reorder it. On the keyboard, Space on the handle picks it up, arrows move it and Space drops it. Enter opens a note, Delete removes it. J and K step through notes in thread order.
 - **Turn rail:** one line per turn down the left edge. Hover, or press and slide, to preview a turn; release or press Enter to jump there. Turns with notes show in their note's colour.
 - **Search:** Cmd+K searches notes first, then every line of the thread.
 
 Built from ui-sdk components (Popover, Resizable, Tooltip, Dialog, Command) and core behaviours:
 
-- `createReorder` and `createRovingFocus` in a notes-list primitive. Its open, move and remove actions are exposed to agents.
+- `createReorder` in a notes-list primitive, with a separate drag handle as ui-sdk recommends for items that hold buttons. Its open, move and remove actions are exposed to agents.
 - `createPreview` in a turn-rail primitive.
 - `bindDrag`, `bindDragPreview` and `createAutoScroll` for dragging a selection.
 - `createLocalStorage`, `announce` and `matchesShortcut`.
