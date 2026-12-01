@@ -17,6 +17,7 @@ import { THREAD } from "./thread-data"
 import { MessageView } from "./message-view"
 import { NotesPanel, dropIndexAt, sourceLabel } from "./notes-panel"
 import { TurnRail, type Turn } from "./turn-rail"
+import { SearchPalette } from "./search-palette"
 import { NOTE_COLORS, type Note, type Mark, type Part } from "./types"
 
 type Pending = { parts: Part[]; text: string; range: Range }
@@ -84,6 +85,7 @@ export function ThreadNotes() {
   const [notes, setNotes] = useState<Note[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
   const [drop, setDrop] = useState<{ over: boolean; index: number } | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   const shelfList = useRef<HTMLDivElement>(null)
   const shelfEl = useRef<HTMLElement>(null)
@@ -258,6 +260,7 @@ export function ThreadNotes() {
         <button type="button" className="new-chat">
           New chat
         </button>
+        <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} notes={ordered} onNote={openNote} onMessage={(id) => reveal(id)} />
         <div className="side-list">
           {THREADS.map((g) => (
             <div key={g.group} className="side-group">
