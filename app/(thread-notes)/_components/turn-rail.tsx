@@ -30,18 +30,25 @@ export function TurnRail({ scroller, notes, onSelect }: { scroller: RefObject<HT
   useEffect(() => {
     const el = scroller.current
     if (!el) return
+    // Measured against the scroller's box: offsetTop is relative to the nearest positioned
+    // ancestor, which isn't the scroller here.
     const update = () => {
-      const top = el.scrollTop
-      const bottom = top + el.clientHeight
+      const box = el.getBoundingClientRect()
       const seen = new Set<number>()
+      let current = 0
       for (const t of TURNS) {
         const a = document.getElementById(t.ids[0])
         const b = document.getElementById(t.ids[t.ids.length - 1])
         if (!a || !b) continue
-        if (b.offsetTop + b.offsetHeight > top + 40 && a.offsetTop < bottom - 40) seen.add(t.index)
+        const start = a.getBoundingClientRect().top - box.top
+        const end = b.getBoundingClientRect().bottom - box.top
+        if (end > 40 && start < box.height - 40) seen.add(t.index)
+        if (start <= 64) current = t.index
       }
+      // The last turn may never reach the top, so at the end of the thread it's the current one.
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) current = TURNS.length - 1
       setInView(seen)
-      if (seen.size) setCurrent(Math.min(...seen))
+      setCurrent(current)
     }
     update()
     el.addEventListener("scroll", update, { passive: true })

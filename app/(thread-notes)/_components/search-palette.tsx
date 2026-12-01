@@ -55,7 +55,7 @@ export function SearchPalette({ open, onOpenChange, notes, onNote, onMessage }: 
             }
           }}
         >
-          <CommandInput aria-label="Search notes items and the thread" placeholder="Search notes items, then the whole thread…" className="palette-input" />
+          <CommandInput aria-label="Search notes and the thread" placeholder="Search notes, then the whole thread…" className="palette-input" />
           <CommandEmpty className="palette-empty">Nothing matches.</CommandEmpty>
           <CommandList className="palette-list">
             {notes.length > 0 && (
