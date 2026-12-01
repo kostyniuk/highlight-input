@@ -23,7 +23,7 @@ Without `EXA_API_KEY`, or when Exa is out of credits, names come from a saved li
 
 ## Thread notes
 
-Keep what matters in a long AI chat. Select any part of the thread, even across paragraphs, code blocks and messages, and drag it into Notes (by the text or by the grip beside Save note), click Save note, or press N. Each note gets its own colour, keeps its highlight in the thread, and takes you back to where it was said when you click it.
+Keep what matters in a long AI chat. Select any part of the thread, even across paragraphs, code blocks and messages, and drag it into Notes, click Save note, or press N. Each note gets its own colour, keeps its highlight in the thread, and takes you back to where it was said when you click it.
 
 - **Notes panel:** drag a note by its handle to reorder it. On the keyboard, Space on the handle picks it up, arrows move it and Space drops it. Enter opens a note, Delete removes it. J and K step through notes in thread order.
 - **Turn rail:** one line per turn down the left edge. Hover, or press and slide, to preview a turn; release or press Enter to jump there. Turns with notes show in their note's colour.

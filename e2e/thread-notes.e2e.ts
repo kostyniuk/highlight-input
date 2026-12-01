@@ -154,25 +154,17 @@ test.describe("notes", () => {
     await expect(page.locator("#m2 mark.kept").first()).toBeVisible()
   })
 
-  test("the grip beside Save note drags the selection into the panel", async ({ page }) => {
+  test("the cursor offers to grab the selection", async ({ page }) => {
     await selectText(page, "#m4 .msg-body p")
-    const grip = (await page.getByRole("button", { name: "Drag to Notes" }).boundingBox())!
-    const panel = (await page.getByRole("complementary", { name: "Notes" }).boundingBox())!
-    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    const at = await pointOnSelection(page)
+    await page.mouse.move(at.x, at.y)
+    await expect(page.locator(".thread")).toHaveCSS("cursor", "grab")
     await page.mouse.down()
-    await page.mouse.move(grip.x + 30, grip.y + 20, { steps: 4 })
-    await expect(page.locator("[data-drag-preview].drag-source")).toBeVisible()
-    await page.mouse.move(panel.x + panel.width / 2, panel.y + 160, { steps: 20 })
+    await page.mouse.move(at.x + 40, at.y + 30, { steps: 6 })
+    await expect(page.locator("html")).toHaveAttribute("data-dragging", "")
+    await page.keyboard.press("Escape")
     await page.mouse.up()
-    await expect(notes(page)).toHaveCount(1)
-    await expect(page.locator("#m4 mark.kept").first()).toBeVisible()
-  })
-
-  test("pressing the grip without dragging keeps the selection", async ({ page }) => {
-    await selectText(page, "#m4 .msg-body p")
-    await page.getByRole("button", { name: "Drag to Notes" }).click()
-    await expect(page.getByRole("button", { name: "Save note" })).toBeVisible()
-    await expect(notes(page)).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveAttribute("data-dragging", "")
   })
 
   test("a long selection stays inside the dragged card", async ({ page }) => {
