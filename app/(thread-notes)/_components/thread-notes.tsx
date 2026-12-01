@@ -38,7 +38,7 @@ const newId = () => `k${Date.now().toString(36)}${(seq++).toString(36)}`
 
 const onSelection = (p: Pending, e: { clientX: number; clientY: number }) =>
   [...p.range.getClientRects()].some(
-    (r) => e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top - 2 && e.clientY <= r.bottom + 2
+    (r) => e.clientX >= r.left - 2 && e.clientX <= r.right + 2 && e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4
   )
 const inside = (r: DOMRect | undefined, x: number, y: number) => !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
 
@@ -85,6 +85,7 @@ const THREADS = [
 export function ThreadNotes() {
   const [notes, setNotes] = useState<Note[]>([])
   const [pending, setPending] = useState<Pending | null>(null)
+  const lastUp = useRef({ t: -Infinity, x: 0, y: 0 })
   const [drop, setDrop] = useState<{ over: boolean; index: number } | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -111,6 +112,11 @@ export function ThreadNotes() {
     setNotes(load())
     setReady(true)
   }, [])
+  // With the selection gone, the cursor shouldn't keep offering to grab it.
+  useEffect(() => {
+    if (!pending) delete scroller.current?.dataset.overSelection
+  }, [pending])
+
   useEffect(() => {
     if (loaded.current) storage.set(JSON.stringify(notes))
   }, [notes])
@@ -165,8 +171,15 @@ export function ThreadNotes() {
   // selection nor starts its own text drag.
   const onThreadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pending || e.button !== 0 || !onSelection(pending, e)) return
+    // A third quick press grows the selection to the paragraph; leave that to the browser.
+    const up = lastUp.current
+    if (e.timeStamp - up.t < 400 && Math.hypot(e.clientX - up.x, e.clientY - up.y) < 6) return
     e.preventDefault()
     dragSelection(e.currentTarget, e.nativeEvent, pending)
+  }
+
+  const onThreadPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    lastUp.current = { t: e.timeStamp, x: e.clientX, y: e.clientY }
   }
 
   // A grab cursor over the selection says it can be dragged.
@@ -196,7 +209,8 @@ export function ThreadNotes() {
         setPending(null)
       },
       onMove: ({ x, y }) => {
-        preview?.move(x, y)
+        // Keep the card on screen when the pointer nears the right edge.
+        preview?.move(Math.min(x, window.innerWidth - 272), y)
         scroll.update(x, y)
         const over = inside(shelfEl.current?.getBoundingClientRect(), x, y)
         target = { over, index: over && shelfList.current ? dropIndexAt(shelfList.current, y) : 0 }
@@ -311,6 +325,7 @@ export function ThreadNotes() {
               ref={scroller}
               onPointerDown={onThreadPointerDown}
               onPointerMove={onThreadPointerMove}
+              onPointerUp={onThreadPointerUp}
               onMouseUp={readSelection}
               onKeyUp={readSelection}
               onDragStart={(e) => e.preventDefault()}

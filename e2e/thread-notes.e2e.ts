@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { dragSelectionToNotes, inThreadView, pointOnSelection, scrollToMessage, selectText, threadScrollTop } from "./helpers"
+import { dragSelectionToNotes, inThreadView, pointOnSelection, scrollToMessage, selectText, textEdge, threadScrollTop } from "./helpers"
 
 const notes = (page: Page) => page.getByRole("list", { name: "Notes" }).getByRole("listitem")
 const currentTurn = (page: Page) => page.locator(".strip[aria-current]").getAttribute("data-turn")
@@ -165,6 +165,24 @@ test.describe("notes", () => {
     await page.keyboard.press("Escape")
     await page.mouse.up()
     await expect(page.locator("html")).not.toHaveAttribute("data-dragging", "")
+  })
+
+  test("a triple click still selects the whole paragraph", async ({ page }) => {
+    await scrollToMessage(page, "m4")
+    const at = await textEdge(page, "#m4 .msg-body p", "start")
+    await page.mouse.click(at.x + 30, at.y, { clickCount: 3 })
+    const text = await page.evaluate(() => getSelection()!.toString().trim())
+    expect(text.length).toBeGreaterThan(100)
+  })
+
+  test("the grab cursor goes away once the selection is saved", async ({ page }) => {
+    await selectText(page, "#m4 .msg-body p")
+    const at = await pointOnSelection(page)
+    await page.mouse.move(at.x, at.y)
+    await expect(page.locator(".thread")).toHaveCSS("cursor", "grab")
+    await page.keyboard.press("n")
+    await expect(notes(page)).toHaveCount(1)
+    await expect(page.locator(".thread")).not.toHaveCSS("cursor", "grab")
   })
 
   test("a long selection stays inside the dragged card", async ({ page }) => {
