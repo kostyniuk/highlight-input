@@ -18,6 +18,7 @@ import { MessageView } from "./message-view"
 import { NotesPanel, dropIndexAt, sourceLabel } from "./notes-panel"
 import { TurnRail, type Turn } from "./turn-rail"
 import { SearchPalette } from "./search-palette"
+import { ThemeSwitch } from "../../_shared/theme"
 import { NOTE_COLORS, type Note, type Mark, type Part } from "./types"
 
 type Pending = { parts: Part[]; text: string; range: Range }
@@ -273,6 +274,7 @@ export function ThreadNotes() {
             </div>
           ))}
         </div>
+        <ThemeSwitch className="theme-switch" />
       </nav>
 
       <Resizable className="main" autoSaveId="thread-notes-layout">

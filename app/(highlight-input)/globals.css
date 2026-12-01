@@ -27,8 +27,31 @@
   --ui-font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
 }
 
+[data-color-scheme="light"] { color-scheme: light; }
+[data-color-scheme="dark"] { color-scheme: dark; }
+
+[data-color-scheme="dark"] {
+  --page: #0c0c0e;
+  --surface: #18181b;
+  --bubble: #27272a;
+  --text: #fafafa;
+  --text-muted: #a1a1aa;
+  --line: #2e2e33;
+  --line-focus: #a1a1aa;
+  --send: #fafafa;
+  --send-hover: #d4d4d8;
+  --send-ink: #18181b;
+  --send-disabled: #27272a;
+  --send-disabled-ink: #71717a;
+  --topic-fill: rgb(250 204 21 / 0.2);
+  --topic-line: #eab308;
+  --accent: #a5b4fc;
+  --up: #4ade80;
+  --down: #f87171;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-color-scheme="light"], [data-color-scheme="dark"]) {
     --page: #0c0c0e;
     --surface: #18181b;
     --bubble: #27272a;
@@ -369,7 +392,7 @@ body {
   }
 }
 
-@media (prefers-color-scheme: dark) {
+[data-color-scheme="dark"] {
   .composer [data-slot="token-input-token"],
   .company-pill {
     /* Lifted so dark brands like Volvo's navy still show on a dark surface. */
@@ -404,6 +427,46 @@ body {
   .company-logo img {
     border-radius: 4px;
     box-shadow: 0 0 0 1px rgb(250 250 250 / 0.14);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-scheme="light"], [data-color-scheme="dark"]) {
+    .composer [data-slot="token-input-token"],
+    .company-pill {
+      /* Lifted so dark brands like Volvo's navy still show on a dark surface. */
+      --brand-lift: color-mix(in oklab, var(--brand), white 30%);
+      --brand-fill: color-mix(in oklab, var(--brand-lift) 24%, transparent);
+      --brand-ring: color-mix(in oklab, var(--brand-lift) 55%, transparent);
+  
+      &[data-ready] {
+        color: color-mix(in oklab, var(--brand) 45%, white);
+      }
+  
+      &[data-selected] {
+        --brand-fill: color-mix(in oklab, var(--brand-lift) 40%, transparent);
+        box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 45%, white);
+      }
+  
+      &[data-neutral] {
+        --brand-fill: rgb(250 250 250 / 0.08);
+        --brand-ring: rgb(250 250 250 / 0.22);
+  
+        &[data-ready] {
+          color: var(--text);
+        }
+  
+        &[data-selected] {
+          --brand-fill: rgb(250 250 250 / 0.16);
+          box-shadow: inset 0 0 0 1px var(--text);
+        }
+      }
+    }
+  
+    .company-logo img {
+      border-radius: 4px;
+      box-shadow: 0 0 0 1px rgb(250 250 250 / 0.14);
+    }
   }
 }
 
@@ -1252,3 +1315,40 @@ body {
   text-align: center;
   text-wrap: balance;
 }
+
+.theme-switch {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.theme-indicator {
+  position: absolute;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 7px;
+  background: var(--bubble);
+  transition: left 0.2s var(--ease-out), width 0.2s var(--ease-out);
+}
+.theme-item {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.theme-item[data-checked] { color: var(--text); }
+.theme-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

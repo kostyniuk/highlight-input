@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
+import { ThemePreferences } from "../_shared/theme"
 import "./globals.css"
 
 const sans = Geist({ variable: "--font-geist", subsets: ["latin"] })
@@ -13,9 +14,9 @@ export const metadata: Metadata = {
 
 export default function NotesLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`} suppressHydrationWarning>
       <body>
-        {children}
+        <ThemePreferences>{children}</ThemePreferences>
         <Analytics />
       </body>
     </html>
