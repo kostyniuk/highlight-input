@@ -95,17 +95,21 @@ export function ThreadNotes() {
   const cursor = useRef<string | null>(null)
   const nextColor = notes.length ? (Math.max(...notes.map((k) => k.color)) + 1) % NOTE_COLORS : 0
 
-  // Open at the latest message, like a chat you come back to.
+  // Open at the latest message, like a chat you come back to. The inline script after the
+  // thread does it before the first paint; this covers client-side navigation.
   useLayoutEffect(() => {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
   }, [])
 
+  // Saved notes load before the first client paint, so the panel never flashes its empty state.
   const loaded = useRef(false)
-  useEffect(() => {
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
     if (loaded.current) return
     loaded.current = true
     setNotes(load())
+    setReady(true)
   }, [])
   useEffect(() => {
     if (loaded.current) storage.set(JSON.stringify(notes))
@@ -304,6 +308,7 @@ export function ThreadNotes() {
                 ))}
               </div>
             </div>
+            <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SCROLL_TO_LATEST }} />
             <div className="composer-wrap">
               <div className="composer">
                 <span className="composer-input">Ask a follow-up…</span>
@@ -319,7 +324,7 @@ export function ThreadNotes() {
         </ResizablePanel>
         <ResizableHandle aria-label="Resize notes" className="handle" />
         <ResizablePanel id="shelf" defaultSize={28} minSize={20} maxSize={40} collapsible className="shelf-panel">
-          <NotesPanel rootRef={shelfEl} listRef={shelfList} notes={notes} drop={drop} onOpen={openNote} onRemove={remove} onOrderChange={reorder} />
+          <NotesPanel ready={ready} rootRef={shelfEl} listRef={shelfList} notes={notes} drop={drop} onOpen={openNote} onRemove={remove} onOrderChange={reorder} />
         </ResizablePanel>
       </Resizable>
 
@@ -356,3 +361,6 @@ export function ThreadNotes() {
 }
 
 const EMPTY: Mark[] = []
+
+// Runs while the HTML is parsed, before the first paint, so the thread never shows its top first.
+const SCROLL_TO_LATEST = `(function(){var s=document.currentScript,t=s&&s.previousElementSibling;if(t)t.scrollTop=t.scrollHeight})()`

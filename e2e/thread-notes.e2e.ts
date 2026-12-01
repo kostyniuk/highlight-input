@@ -20,6 +20,38 @@ test("the thread opens at the latest message", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Next turn" })).toHaveAttribute("aria-disabled", "true")
 })
 
+test("the thread is already at the latest message when the HTML finishes parsing", async ({ page }) => {
+  await page.addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const t = document.querySelector(".thread")!
+      ;(window as unknown as { gap: number }).gap = t.scrollHeight - t.scrollTop - t.clientHeight
+    })
+  )
+  await page.goto("/notes")
+  expect(await page.evaluate(() => (window as unknown as { gap: number }).gap)).toBeLessThan(2)
+})
+
+test("loading the page doesn't shift the layout", async ({ page }) => {
+  await page.evaluate(() => {
+    const t = document.querySelector(".thread")!
+    localStorage.setItem("thread-notes:notes", JSON.stringify([{ id: "a", msgId: "m40", parts: [{ msgId: "m40", block: 0, start: 0, end: 40 }], text: "The free credits ran out.", color: 0 }]))
+    return t
+  })
+  await page.reload()
+  await page.waitForTimeout(800)
+  const cls = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let total = 0
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) total += e.value
+        }).observe({ type: "layout-shift", buffered: true })
+        setTimeout(() => resolve(total), 200)
+      })
+  )
+  expect(cls).toBeLessThan(0.01)
+})
+
 test.describe("turn rail", () => {
   test("next and previous step one turn at a time", async ({ page }) => {
     await toTop(page)

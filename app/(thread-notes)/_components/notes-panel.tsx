@@ -23,6 +23,7 @@ export function dropIndexAt(list: HTMLElement, y: number) {
 }
 
 type Props = {
+  ready: boolean
   rootRef: RefObject<HTMLElement | null>
   listRef: RefObject<HTMLDivElement | null>
   drop: { over: boolean; index: number } | null
@@ -32,7 +33,7 @@ type Props = {
   onOrderChange: (order: string[]) => void
 }
 
-export function NotesPanel({ rootRef, listRef, drop, notes, onOpen, onRemove, onOrderChange }: Props) {
+export function NotesPanel({ ready, rootRef, listRef, drop, notes, onOpen, onRemove, onOrderChange }: Props) {
   const byId = new Map(notes.map((k) => [k.id, k]))
   const labels = Object.fromEntries(notes.map((k) => [k.id, `Note from ${sourceLabel(k)}: ${k.text.slice(0, 60)}`]))
   const line = drop?.over ? drop.index : null
@@ -44,7 +45,7 @@ export function NotesPanel({ rootRef, listRef, drop, notes, onOpen, onRemove, on
         {notes.length > 0 && <span className="count">{notes.length}</span>}
       </div>
       <div className="shelf-scroll">
-        {notes.length === 0 ? (
+        {!ready ? null : notes.length === 0 ? (
           <div className="empty-box">Drop a selection here</div>
         ) : (
           <parts.Root
