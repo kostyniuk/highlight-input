@@ -16,7 +16,7 @@ function MessageViewImpl({ message, marks }: { message: Message; marks: Mark[] }
             return (
               <div className="code" key={i}>
                 <div className="code-head">
-                  <span>Terminal</span>
+                  <span>{isShell(block.text) ? "Terminal" : "Code"}</span>
                   <button type="button" className="code-copy" onClick={() => navigator.clipboard?.writeText(block.text).catch(() => {})}>
                     Copy
                   </button>
@@ -45,6 +45,8 @@ function MessageViewImpl({ message, marks }: { message: Message; marks: Mark[] }
     </article>
   )
 }
+
+const isShell = (code: string) => code.split("\n").every((line) => /^(npm|npx|vercel|git|cd|curl)\b/.test(line.trim()))
 
 function Pieces({ text, tokens, marks }: { text: string; tokens: Token[]; marks: Mark[] }) {
   return pieces(text, tokens, marks).map((p) => {
