@@ -1,6 +1,11 @@
+import type { Widget } from "./widgets"
+
 export type Role = "user" | "ai"
 export type Block = { type: "text" | "code"; text: string }
-export type Message = { id: string; role: Role; blocks: Block[] }
+// Widgets sit after a text or code block (after: -1 puts one before the first), so block indices,
+// which notes are anchored to, stay the same.
+export type Placed = { after: number; widget: Widget }
+export type Message = { id: string; role: Role; blocks: Block[]; widgets: Placed[] }
 
 const RAW: [Role, string][] = [
   ["user", "I want to ship the stock-chat demo this week. Where do we start?"],
@@ -50,7 +55,7 @@ const RAW: [Role, string][] = [
   ["user", "Why didn't the cache help in the first place?"],
   ["ai", "Because use cache keeps entries in one instance's memory, keyed by the build ID. Every deploy clears it, and a new instance starts empty. unstable_cache writes to Vercel's shared data cache, which survives both.\n\nPut differently:\n\n1. use cache: fast, in memory, per instance, cleared on every deploy. Great for things that are cheap to recompute.\n2. unstable_cache: stored in Vercel's data cache, shared by every instance, kept across deploys. Right for anything that costs money to fetch.\n\nWe shipped four deploys during the launch, and each one emptied the cache, so every company got looked up again. That's most of where the credits went."],
   ["user", "Do it."],
-  ["ai", "Done in three commits. To verify after credits return:\n\n```\ncurl -s https://stock-chat-acme.vercel.app/api/company?q=Rivian\ncurl -s https://stock-chat-acme.vercel.app/api/company?q=Rivian -o /dev/null -w '%{time_total}'\n```\n\nThe second call should come back in under 50 ms, from the cache.\n\nThe three commits, in case you want to review them separately:\n\n1. Fall back to a saved list of companies and sample data while Exa is unavailable.\n2. Move the Exa calls to unstable_cache.\n3. Cache negative answers for a day."],
+  ["ai", "Done in three commits. To verify after credits return:\n\n```\ncurl -s https://stock-chat-acme.vercel.app/api/company?q=Rivian\ncurl -s https://stock-chat-acme.vercel.app/api/company?q=Rivian -o /dev/null -w '%{time_total}'\n```\n\nThe second call should come back in under 50 ms, from the cache."],
   ["user", "Credits are back. Second call: 31 ms."],
   ["ai", "The cache works. You're spending 0 searches on repeat names now. I'd leave auto-recharge off and set a reminder to check the balance on the 1st of each month."],
   ["user", "What was the command to pull env vars again?"],
@@ -89,9 +94,134 @@ const RAW: [Role, string][] = [
   ["ai", "vercel integration add exa, then vercel env pull .env.local. It's near the top of this thread, which is a nice test case for the notes feature."],
 ]
 
+const WIDGETS: Record<string, Placed[]> = {
+  "Start from the repo you already have.": [
+    { after: -1, widget: { type: "thinking", seconds: 3, text: "They have a repo already, so no scaffolding. The fastest proof that it works is running it locally and typing a company that's in the built-in list. Worth warning about Node versions and old lockfiles, since those are the usual first-run failures." } },
+  ],
+  "The cleanest way is the Vercel Marketplace": [
+    {
+      after: 1,
+      widget: {
+        type: "tabs",
+        label: "Other ways to add the key",
+        tabs: [
+          { label: "Dashboard", text: "1. Open your project on Vercel and go to Integrations.\n2. Find Exa in the Marketplace and click Add.\n3. Connect it to this project for Production, Preview and Development.\n4. Run vercel env pull .env.local to copy the key locally." },
+          { label: "By hand", code: true, text: "# .env.local\nEXA_API_KEY=your-key-from-dashboard.exa.ai" },
+        ],
+      },
+    },
+  ],
+  "Worst case 2 per new company:": [
+    {
+      after: 0,
+      widget: {
+        type: "table",
+        caption: "Exa searches a month at 200 visitors a day",
+        columns: ["Setup", "Lookups", "News", "Cost"],
+        numeric: [1, 2, 3],
+        rows: [
+          ["No cache", "1,200", "1,200", "$16.80"],
+          ["7-day and 12-hour cache", "180", "110", "Free"],
+          ["Launch day spike, cached", "1,100", "900", "$7.00"],
+        ],
+      },
+    },
+  ],
+  "The free credits ran out.": [
+    { after: -1, widget: { type: "thinking", seconds: 6, text: "A 402 from Exa with NO_MORE_CREDITS means the prepaid balance is gone, not a bug in our code. Two separate problems: get credits back, and stop a missing provider from breaking the page. The second matters more for a launch." } },
+    { after: 0, widget: { type: "meter", label: "Exa searches this month", value: 1000, max: 1000, unit: "free searches", note: "The free tier resets on the 1st. Extra searches are $7 per 1,000." } },
+  ],
+  "Because use cache keeps entries in one instance's memory": [
+    {
+      after: 0,
+      widget: {
+        type: "table",
+        caption: "Two caches in Next 16",
+        columns: ["", "use cache", "unstable_cache"],
+        rows: [
+          ["Stored in", "The instance's memory", "Vercel's data cache"],
+          ["Shared across instances", "No", "Yes"],
+          ["Survives a deploy", "No", "Yes"],
+          ["Use it for", "Cheap work", "Anything that costs money"],
+        ],
+      },
+    },
+  ],
+  "Done in three commits.": [
+    {
+      after: 1,
+      widget: {
+        type: "timeline",
+        label: "Commits",
+        events: [
+          { title: "Fall back to saved companies and sample data", time: "14:05", dateTime: "2026-11-30T14:05", text: "The page keeps working while Exa is paused." },
+          { title: "Move the Exa calls to unstable_cache", time: "14:40", dateTime: "2026-11-30T14:40", text: "Results now survive deploys and are shared by every instance." },
+          { title: "Cache negative answers for a day", time: "15:10", dateTime: "2026-11-30T15:10", text: "Random words no longer cost a search each." },
+        ],
+      },
+    },
+  ],
+  "Make the matcher a function of the entities": [
+    { after: -1, widget: { type: "thinking", seconds: 4, text: "The matcher imports the company list directly, which is the only thing tying it to companies. Inject the list and the rest is generic. The live lookup should become an optional resolver rather than a hard dependency." } },
+    {
+      after: 1,
+      widget: {
+        type: "files",
+        label: "Files this changes",
+        files: [
+          {
+            name: "app",
+            children: [
+              { name: "lib", children: [{ name: "matcher.ts", note: "new" }, { name: "companies.ts", note: "edited" }, { name: "companies.test.ts", note: "edited" }] },
+              { name: "components", children: [{ name: "highlight-composer.tsx", note: "edited" }] },
+            ],
+          },
+          { name: "README.md", note: "edited" },
+        ],
+      },
+    },
+  ],
+  "I ran it on a mid-range Android profile.": [
+    { after: -1, widget: { type: "thinking", seconds: 8, text: "LCP at 2.8 s on a throttled phone with a page that's mostly one input means the main thread is busy, not the network. Look at what ships before the composer becomes interactive." } },
+    {
+      after: 0,
+      widget: {
+        type: "bars",
+        label: "Client JavaScript before the composer is interactive",
+        unit: "KB",
+        items: [
+          { label: "App code", value: 182 },
+          { label: "Company logos", value: 120 },
+          { label: "Compare table", value: 60 },
+          { label: "Date libraries", value: 48 },
+        ],
+      },
+    },
+  ],
+  "That's a good result.": [
+    {
+      after: 0,
+      widget: {
+        type: "waterfall",
+        label: "Page load on a mid-range phone, after the fixes",
+        mark: { time: 1300, label: "LCP" },
+        items: [
+          { value: "html", label: "Document", start: 0, duration: 180 },
+          { value: "css", label: "Styles", start: 190, duration: 120 },
+          { value: "font", label: "Font", start: 200, duration: 480 },
+          { value: "js", label: "App JavaScript", start: 200, duration: 620 },
+          { value: "hydrate", label: "Hydration", start: 820, duration: 300 },
+          { value: "logos", label: "Logos", start: 1120, duration: 260 },
+        ],
+      },
+    },
+  ],
+}
+
 export const THREAD: Message[] = RAW.map(([role, text], i) => ({
   id: `m${i + 1}`,
   role,
+  widgets: Object.entries(WIDGETS).find(([start]) => text.startsWith(start))?.[1] ?? [],
   blocks: text.split(/(```\n[\s\S]*?\n```)/).flatMap((part): Block[] => {
     if (part.startsWith("```")) return [{ type: "code" as const, text: part.slice(4, -4) }]
     return part

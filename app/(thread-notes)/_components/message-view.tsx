@@ -1,36 +1,44 @@
 "use client"
 
-import { memo } from "react"
+import { Fragment, memo } from "react"
 import type { Message } from "./thread-data"
 import { findTokens, pieces, type Token } from "./tokens"
 import type { Mark } from "./types"
+import { WidgetView } from "./widgets"
 
 function MessageViewImpl({ message, marks }: { message: Message; marks: Mark[] }) {
   const user = message.role === "user"
   return (
     <article className="msg" data-role={message.role} data-msg={message.id} id={message.id}>
       <div className="msg-body">
+        <Widgets message={message} after={-1} />
         {message.blocks.map((block, i) => {
           const ranges = marks.filter((m) => m.block === i)
           if (block.type === "code") {
             return (
-              <div className="code" key={i}>
-                <div className="code-head">
-                  <span>{isShell(block.text) ? "Terminal" : "Code"}</span>
-                  <button type="button" className="code-copy" onClick={() => navigator.clipboard?.writeText(block.text).catch(() => {})}>
-                    Copy
-                  </button>
+              <Fragment key={i}>
+                <div className="code">
+                  <div className="code-head">
+                    <span>{isShell(block.text) ? "Terminal" : "Code"}</span>
+                    <button type="button" className="code-copy" onClick={() => navigator.clipboard?.writeText(block.text).catch(() => {})}>
+                      Copy
+                    </button>
+                  </div>
+                  <pre data-block={`${message.id}:${i}`}>
+                    <Pieces text={block.text} tokens={[]} marks={ranges} />
+                  </pre>
                 </div>
-                <pre data-block={`${message.id}:${i}`}>
-                  <Pieces text={block.text} tokens={[]} marks={ranges} />
-                </pre>
-              </div>
+                <Widgets message={message} after={i} />
+              </Fragment>
             )
           }
           return (
-            <p data-block={`${message.id}:${i}`} key={i}>
-              <Pieces text={block.text} tokens={user ? [] : findTokens(block.text)} marks={ranges} />
-            </p>
+            <Fragment key={i}>
+              <p data-block={`${message.id}:${i}`}>
+                <Pieces text={block.text} tokens={user ? [] : findTokens(block.text)} marks={ranges} />
+              </p>
+              <Widgets message={message} after={i} />
+            </Fragment>
           )
         })}
       </div>
@@ -44,6 +52,10 @@ function MessageViewImpl({ message, marks }: { message: Message; marks: Mark[] }
       )}
     </article>
   )
+}
+
+function Widgets({ message, after }: { message: Message; after: number }) {
+  return message.widgets.filter((w) => w.after === after).map((w, i) => <WidgetView key={i} widget={w.widget} />)
 }
 
 const isShell = (code: string) => code.split("\n").every((line) => /^(npm|npx|vercel|git|cd|curl)\b/.test(line.trim()))

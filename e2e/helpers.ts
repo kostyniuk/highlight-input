@@ -27,6 +27,12 @@ export async function scrollToMessage(page: Page, id: string) {
 
 /** Selects from the start of one element's text to the end of another's with the mouse. */
 export async function selectText(page: Page, from: string, to = from) {
+  await page.evaluate((from) => {
+    const thread = document.querySelector(".thread")!
+    const box = thread.getBoundingClientRect()
+    const r = document.querySelector(from)!.getBoundingClientRect()
+    if (r.top < box.top + 40 || r.top > box.top + box.height / 3) thread.scrollTop += r.top - box.top - 80
+  }, from)
   const a = await textEdge(page, from, "start")
   const b = await textEdge(page, to, "end")
   await page.mouse.move(a.x, a.y)

@@ -86,14 +86,22 @@ test.describe("notes", () => {
   })
 
   test("a selection across paragraphs, code and messages is one note", async ({ page }) => {
-    await selectText(page, "#m2 .msg-body p", "#m4 .msg-body p")
+    await selectText(page, "#m4 .msg-body p", "#m6 .msg-body p")
     await page.keyboard.press("n")
     await expect(notes(page)).toHaveCount(1)
     const text = await notes(page).first().locator(".card-text").textContent()
-    expect(text).toContain("git clone")
+    expect(text).toContain("That's expected.")
+    expect(text).toContain("The cleanest way")
+    await expect(page.locator("#m5 mark.kept")).not.toHaveCount(0)
+  })
+
+  test("a note's text leaves out code block headers", async ({ page }) => {
+    await selectText(page, "#m6 .msg-body p", "#m6 .msg-body p:nth-of-type(2)")
+    await page.keyboard.press("n")
+    const text = await notes(page).first().locator(".card-text").textContent()
+    expect(text).toContain("vercel env pull")
     expect(text).not.toContain("Terminal")
     expect(text).not.toContain("Copy")
-    await expect(page.locator("#m3 mark.kept")).not.toHaveCount(0)
   })
 
   test("dragging a selection into the panel saves it", async ({ page }) => {
@@ -127,12 +135,12 @@ test.describe("notes", () => {
   })
 
   test("overlapping notes keep both highlights", async ({ page }) => {
-    await selectText(page, "#m2 .msg-body p")
+    await selectText(page, "#m4 .msg-body p")
     await page.keyboard.press("n")
-    await selectText(page, "#m2 .msg-body p", "#m4 .msg-body p")
+    await selectText(page, "#m4 .msg-body p", "#m6 .msg-body p")
     await page.keyboard.press("n")
     await expect(notes(page)).toHaveCount(2)
-    const ids = await page.locator("#m2 mark.kept").first().getAttribute("data-kept")
+    const ids = await page.locator("#m4 mark.kept").first().getAttribute("data-kept")
     expect(ids?.split(" ")).toHaveLength(2)
   })
 
@@ -270,4 +278,40 @@ test("the Save note bar shows its N shortcut", async ({ page }) => {
   const save = page.getByRole("button", { name: "Save note" })
   await expect(save).toHaveAttribute("aria-keyshortcuts", "N")
   await expect(save.locator("kbd")).toHaveText("N")
+})
+
+test.describe("rich answers", () => {
+  test("tabs, thinking, files and the waterfall work", async ({ page }) => {
+    await page.goto("/notes")
+    await scrollToMessage(page, "m6")
+    const tabs = page.getByRole("tablist", { name: "Other ways to add the key" })
+    await tabs.getByRole("tab", { name: "By hand" }).click()
+    await expect(page.getByRole("tabpanel")).toContainText("EXA_API_KEY=")
+
+    await scrollToMessage(page, "m40")
+    const thinking = page.locator("#m40").getByRole("button", { name: /^Thought for/ })
+    await thinking.click()
+    await expect(page.locator("#m40 .w-thinking-panel")).toContainText("NO_MORE_CREDITS")
+    await expect(page.locator("#m40").getByRole("meter", { name: "Exa searches this month" })).toHaveAttribute("aria-valuenow", "1000")
+
+    await scrollToMessage(page, "m58")
+    const files = page.getByRole("tree", { name: "Files this changes" })
+    await expect(files.getByRole("treeitem", { name: /matcher\.ts/ })).toBeVisible()
+    await files.getByRole("treeitem", { name: /^lib/ }).locator(".w-tree-label").first().click()
+    await expect(files.getByRole("treeitem", { name: /matcher\.ts/ })).toBeHidden()
+
+    await scrollToMessage(page, "m70")
+    await expect(page.getByRole("treegrid", { name: /Page load/ }).getByRole("row")).not.toHaveCount(0)
+  })
+
+  test("text around a widget can still be saved as a note", async ({ page }) => {
+    await page.goto("/notes")
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    await scrollToMessage(page, "m22")
+    await selectText(page, "#m22 .msg-body p", "#m22 .msg-body p:last-of-type")
+    await page.keyboard.press("n")
+    await expect(page.getByRole("listbox", { name: "Notes" }).getByRole("option")).toHaveCount(1)
+    await expect(page.locator("#m22 mark.kept").first()).toBeVisible()
+  })
 })
