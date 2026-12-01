@@ -329,7 +329,7 @@ export function ThreadNotes() {
       </Resizable>
 
       <div ref={dragSource} className="drag-source" data-color={nextColor} hidden aria-hidden="true">
-        {pending?.text}
+        <span className="drag-source-text">{pending && preview(pending.text)}</span>
       </div>
 
       <Popover
@@ -361,6 +361,12 @@ export function ThreadNotes() {
 }
 
 const EMPTY: Mark[] = []
+
+// The drag copy keeps the card's size but not its line clamp, so the text is trimmed as well.
+const preview = (text: string) => {
+  const flat = text.replace(/\s+/g, " ").trim()
+  return flat.length > 110 ? `${flat.slice(0, 110).trimEnd()}…` : flat
+}
 
 // Runs while the HTML is parsed, before the first paint, so the thread never shows its top first.
 const SCROLL_TO_LATEST = `(function(){var s=document.currentScript,t=s&&s.previousElementSibling;if(t)t.scrollTop=t.scrollHeight})()`

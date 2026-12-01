@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { dragSelectionToNotes, inThreadView, scrollToMessage, selectText, threadScrollTop } from "./helpers"
+import { dragSelectionToNotes, inThreadView, pointOnSelection, scrollToMessage, selectText, threadScrollTop } from "./helpers"
 
 const notes = (page: Page) => page.getByRole("listbox", { name: "Notes" }).getByRole("option")
 const currentTurn = (page: Page) => page.locator(".strip[aria-current]").getAttribute("data-turn")
@@ -152,6 +152,25 @@ test.describe("notes", () => {
     await dragSelectionToNotes(page)
     await expect(notes(page)).toHaveCount(1)
     await expect(page.locator("#m2 mark.kept").first()).toBeVisible()
+  })
+
+  test("a long selection stays inside the dragged card", async ({ page }) => {
+    await selectText(page, "#m6 .msg-body p", "#m6 .msg-body p:nth-of-type(2)")
+    const from = await pointOnSelection(page)
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + 120, from.y + 40, { steps: 8 })
+    const fits = await page.evaluate(() => {
+      const card = document.querySelector("[data-drag-preview]")!
+      const text = card.querySelector(".drag-source-text")
+      if (!text) return false
+      const box = card.getBoundingClientRect()
+      const r = text.getBoundingClientRect()
+      return r.bottom <= box.bottom + 1 && r.right <= box.right + 1 && getComputedStyle(text).overflow === "hidden"
+    })
+    await page.keyboard.press("Escape")
+    await page.mouse.up()
+    expect(fits).toBe(true)
   })
 
   test("dropping a selection elsewhere doesn't save it", async ({ page }) => {
