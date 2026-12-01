@@ -162,6 +162,7 @@ test.describe("notes", () => {
     await page.mouse.down()
     await page.mouse.move(at.x + 40, at.y + 30, { steps: 6 })
     await expect(page.locator("html")).toHaveAttribute("data-dragging", "")
+    await expect(page.locator("#m4 .msg-body p").first()).toHaveCSS("user-select", "text")
     await page.keyboard.press("Escape")
     await page.mouse.up()
     await expect(page.locator("html")).not.toHaveAttribute("data-dragging", "")
