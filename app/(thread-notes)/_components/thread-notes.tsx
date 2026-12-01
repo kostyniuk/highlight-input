@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import {
   announce,
   bindDrag,
@@ -94,6 +94,12 @@ export function ThreadNotes() {
   const dragging = useRef(false)
   const cursor = useRef<string | null>(null)
   const nextColor = notes.length ? (Math.max(...notes.map((k) => k.color)) + 1) % NOTE_COLORS : 0
+
+  // Open at the latest message, like a chat you come back to.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [])
 
   const loaded = useRef(false)
   useEffect(() => {

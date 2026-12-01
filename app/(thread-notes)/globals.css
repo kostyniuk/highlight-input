@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .thread-head h1 { margin: 0; font-size: 14px; font-weight: 500; }
 .thread { flex: 1; overflow-y: auto; outline: none; }
 .thread::-webkit-scrollbar { display: none; }
-.thread-inner { max-width: 768px; margin: 0 auto; padding: 24px 88px 200px; }
+.thread-inner { max-width: 768px; margin: 0 auto; padding: 24px 88px 130px; }
 
 /* messages */
 .msg { position: relative; padding: 4px 0 8px; }
@@ -218,7 +218,7 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 .w-tab[data-selected] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .w-tabs-panel { padding: 12px 14px; }
 .w-code { margin: 0; font-family: var(--font-code); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
-.w-steps { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.msg-body .w-steps { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
 
 .w-table-wrap { margin: 14px 0; overflow-x: auto; }
 .w-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
@@ -233,7 +233,7 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 .w-meter-value { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .w-meter-track { height: 6px; border-radius: 99px; background: var(--gray-100); overflow: hidden; }
 .w-meter-fill { height: 100%; width: var(--meter-value); background: light-dark(#e5484d, #ff6369); border-radius: inherit; }
-.w-meter-note { margin: 8px 0 0; font-size: 12.5px; color: var(--text-3); }
+.msg-body .w-meter-note { margin: 8px 0 0; line-height: 1.5; font-size: 12.5px; color: var(--text-3); }
 
 .w-bars { margin: 14px 0; padding: 0; }
 .w-bar { display: grid; grid-template-columns: 140px 1fr 56px; align-items: center; gap: 12px; height: 28px; font-size: 13px; }

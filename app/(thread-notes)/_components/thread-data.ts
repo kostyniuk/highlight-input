@@ -92,26 +92,36 @@ const RAW: [Role, string][] = [
   ["ai", "Yes. Six colours, assigned in order, used in three places: the highlight in the thread, the swatch on the note, and the mark on the rail. That's what makes the rail useful: you see an amber mark near the top and you know that's your deploy command.\n\nKeep them muted. Vercel's palette works: amber, pink, green, blue, purple, orange, with fills at about 15% opacity so text stays readable on both themes."],
   ["user", "Ok, I'll start on it tomorrow. What was the Exa command again?"],
   ["ai", "vercel integration add exa, then vercel env pull .env.local. It's near the top of this thread, which is a nice test case for the notes feature."],
+  ["user", "Before I switch to the notes demo: can you give me a recap of where the stock-chat demo ended up? I want something I can paste into the launch retro."],
+  ["ai", "Here's the week in one place.\n\nThe short version: the launch worked, the free Exa credits ran out on day one, and the fixes made the app cheaper and more resilient than it was before the post. Nothing is blocking the next demo.\n\nThe one thing I'd still do is set a spend limit on the Exa integration. The balance is topped up, but auto-recharge is off, so the next spike would pause live lookups again rather than cost money. That's the right default for a demo; just make it a decision rather than a surprise."],
+  ["user", "What did it cost us in the end, and how does it look now?"],
+  ["ai", "Less than a coffee. The only paid searches were on launch day, before the cache fix, and the free tier covers a normal month now.\n\nThe caches did most of the work. Repeat names cost nothing, negative answers are cached for a day, and nothing is lost on deploy anymore."],
+  ["user", "And performance? I want a before and after."],
+  ["ai", "Client JavaScript went from 410 KB to 182 KB before the composer is interactive. Almost all of the saving came from three things that didn't need to load up front: the logos, the compare table and a duplicate date library.\n\nOn a mid-range phone the page is now interactive at about 1.1 s and the largest paint lands at 1.3 s. The font is the slowest remaining piece, and it no longer blocks text from showing."],
+  ["user", "Last thing: what will the notes demo touch in the repo, and how do I run it?"],
+  ["ai", "It lives next to the highlight input as its own route, so nothing in the existing demo changes. Everything new is in one route group, with its own root layout, styles and fonts.\n\nThe tests are the part I'd keep running while you build: they drive the real page in a browser, so they catch things like the rail measuring from the wrong element, which unit tests wouldn't."],
 ]
 
 const WIDGETS: Record<string, Placed[]> = {
-  "Start from the repo you already have.": [
-    { after: -1, widget: { type: "thinking", seconds: 3, text: "They have a repo already, so no scaffolding. The fastest proof that it works is running it locally and typing a company that's in the built-in list. Worth warning about Node versions and old lockfiles, since those are the usual first-run failures." } },
-  ],
-  "The cleanest way is the Vercel Marketplace": [
+  "Here's the week in one place.": [
+    { after: -1, widget: { type: "thinking", seconds: 5, text: "A retro wants the sequence of events, the cost, and what's still open. The timeline covers the first, the credits meter shows the one scare, and the open item is the spend limit." } },
     {
-      after: 1,
+      after: 0,
       widget: {
-        type: "tabs",
-        label: "Other ways to add the key",
-        tabs: [
-          { label: "Dashboard", text: "1. Open your project on Vercel and go to Integrations.\n2. Find Exa in the Marketplace and click Add.\n3. Connect it to this project for Production, Preview and Development.\n4. Run vercel env pull .env.local to copy the key locally." },
-          { label: "By hand", code: true, text: "# .env.local\nEXA_API_KEY=your-key-from-dashboard.exa.ai" },
+        type: "timeline",
+        label: "Launch week",
+        events: [
+          { title: "Shipped to production", time: "Mon 10:20", dateTime: "2026-11-23T10:20", text: "Live lookups through Exa, 7-day and 12-hour caches." },
+          { title: "Posted the demo", time: "Tue 18:05", dateTime: "2026-11-24T18:05", text: "The post took off within the hour." },
+          { title: "Exa credits ran out", time: "Tue 21:40", dateTime: "2026-11-24T21:40", text: "402 NO_MORE_CREDITS; live lookups paused." },
+          { title: "Fallback and shared cache", time: "Wed 15:10", dateTime: "2026-11-25T15:10", text: "Saved companies while paused, results kept across deploys." },
+          { title: "Accessibility and performance fixes", time: "Fri 12:30", dateTime: "2026-11-27T12:30", text: "Announcements, contrast, caption; 410 KB down to 182 KB." },
         ],
       },
     },
+    { after: 1, widget: { type: "meter", label: "Exa searches this month", value: 1000, max: 1000, unit: "free searches", note: "Used up on launch day. Topped up since; auto-recharge is off." } },
   ],
-  "Worst case 2 per new company:": [
+  "Less than a coffee.": [
     {
       after: 0,
       widget: {
@@ -126,14 +136,8 @@ const WIDGETS: Record<string, Placed[]> = {
         ],
       },
     },
-  ],
-  "The free credits ran out.": [
-    { after: -1, widget: { type: "thinking", seconds: 6, text: "A 402 from Exa with NO_MORE_CREDITS means the prepaid balance is gone, not a bug in our code. Two separate problems: get credits back, and stop a missing provider from breaking the page. The second matters more for a launch." } },
-    { after: 0, widget: { type: "meter", label: "Exa searches this month", value: 1000, max: 1000, unit: "free searches", note: "The free tier resets on the 1st. Extra searches are $7 per 1,000." } },
-  ],
-  "Because use cache keeps entries in one instance's memory": [
     {
-      after: 0,
+      after: 1,
       widget: {
         type: "table",
         caption: "Two caches in Next 16",
@@ -147,47 +151,13 @@ const WIDGETS: Record<string, Placed[]> = {
       },
     },
   ],
-  "Done in three commits.": [
-    {
-      after: 1,
-      widget: {
-        type: "timeline",
-        label: "Commits",
-        events: [
-          { title: "Fall back to saved companies and sample data", time: "14:05", dateTime: "2026-11-30T14:05", text: "The page keeps working while Exa is paused." },
-          { title: "Move the Exa calls to unstable_cache", time: "14:40", dateTime: "2026-11-30T14:40", text: "Results now survive deploys and are shared by every instance." },
-          { title: "Cache negative answers for a day", time: "15:10", dateTime: "2026-11-30T15:10", text: "Random words no longer cost a search each." },
-        ],
-      },
-    },
-  ],
-  "Make the matcher a function of the entities": [
-    { after: -1, widget: { type: "thinking", seconds: 4, text: "The matcher imports the company list directly, which is the only thing tying it to companies. Inject the list and the rest is generic. The live lookup should become an optional resolver rather than a hard dependency." } },
-    {
-      after: 1,
-      widget: {
-        type: "files",
-        label: "Files this changes",
-        files: [
-          {
-            name: "app",
-            children: [
-              { name: "lib", children: [{ name: "matcher.ts", note: "new" }, { name: "companies.ts", note: "edited" }, { name: "companies.test.ts", note: "edited" }] },
-              { name: "components", children: [{ name: "highlight-composer.tsx", note: "edited" }] },
-            ],
-          },
-          { name: "README.md", note: "edited" },
-        ],
-      },
-    },
-  ],
-  "I ran it on a mid-range Android profile.": [
-    { after: -1, widget: { type: "thinking", seconds: 8, text: "LCP at 2.8 s on a throttled phone with a page that's mostly one input means the main thread is busy, not the network. Look at what ships before the composer becomes interactive." } },
+  "Client JavaScript went from 410 KB to 182 KB": [
+    { after: -1, widget: { type: "thinking", seconds: 4, text: "Compare like for like: same throttled phone profile, before and after. Show where the bytes went, then the load order now." } },
     {
       after: 0,
       widget: {
         type: "bars",
-        label: "Client JavaScript before the composer is interactive",
+        label: "Client JavaScript before the composer is interactive, before the fixes",
         unit: "KB",
         items: [
           { label: "App code", value: 182 },
@@ -197,10 +167,8 @@ const WIDGETS: Record<string, Placed[]> = {
         ],
       },
     },
-  ],
-  "That's a good result.": [
     {
-      after: 0,
+      after: 1,
       widget: {
         type: "waterfall",
         label: "Page load on a mid-range phone, after the fixes",
@@ -212,6 +180,45 @@ const WIDGETS: Record<string, Placed[]> = {
           { value: "js", label: "App JavaScript", start: 200, duration: 620 },
           { value: "hydrate", label: "Hydration", start: 820, duration: 300 },
           { value: "logos", label: "Logos", start: 1120, duration: 260 },
+        ],
+      },
+    },
+  ],
+  "It lives next to the highlight input as its own route": [
+    {
+      after: 0,
+      widget: {
+        type: "files",
+        label: "Files the notes demo adds",
+        files: [
+          {
+            name: "app",
+            children: [
+              {
+                name: "(thread-notes)",
+                children: [
+                  { name: "layout.tsx", note: "new" },
+                  { name: "globals.css", note: "new" },
+                  { name: "notes", children: [{ name: "page.tsx", note: "new" }] },
+                  { name: "_components", children: [{ name: "thread-notes.tsx", note: "new" }, { name: "notes-list.ts", note: "new" }, { name: "turn-rail.tsx", note: "new" }] },
+                ],
+              },
+            ],
+          },
+          { name: "e2e", children: [{ name: "thread-notes.e2e.ts", note: "new" }] },
+          { name: "README.md", note: "edited" },
+        ],
+      },
+    },
+    {
+      after: 1,
+      widget: {
+        type: "tabs",
+        label: "Run it",
+        tabs: [
+          { label: "Develop", code: true, text: "npm install\nnpm run dev\n# open http://localhost:3000/notes" },
+          { label: "Test", code: true, text: "npm test\nnpm run test:e2e" },
+          { label: "Deploy", code: true, text: "git push origin main\n# Vercel deploys main to production" },
         ],
       },
     },

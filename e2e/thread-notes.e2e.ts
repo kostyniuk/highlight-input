@@ -11,8 +11,18 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Ship the stock-chat demo" })).toBeVisible()
 })
 
+const toTop = (page: Page) => page.evaluate(() => document.querySelector(".thread")!.scrollTo(0, 0))
+
+test("the thread opens at the latest message", async ({ page }) => {
+  await expect
+    .poll(() => page.evaluate(() => { const t = document.querySelector(".thread")!; return t.scrollHeight - t.scrollTop - t.clientHeight }))
+    .toBeLessThan(2)
+  await expect(page.getByRole("button", { name: "Next turn" })).toHaveAttribute("aria-disabled", "true")
+})
+
 test.describe("turn rail", () => {
   test("next and previous step one turn at a time", async ({ page }) => {
+    await toTop(page)
     await page.locator(".rail").hover()
     const next = page.getByRole("button", { name: "Next turn" })
     const previous = page.getByRole("button", { name: "Previous turn" })
@@ -25,6 +35,7 @@ test.describe("turn rail", () => {
   })
 
   test("previous is unavailable on the first turn and next on the last", async ({ page }) => {
+    await toTop(page)
     await page.locator(".rail").hover()
     await expect(page.getByRole("button", { name: "Previous turn" })).toHaveAttribute("aria-disabled", "true")
     await page.evaluate(() => document.querySelector(".thread")!.scrollTo(0, 1e6))
@@ -281,37 +292,35 @@ test("the Save note bar shows its N shortcut", async ({ page }) => {
 })
 
 test.describe("rich answers", () => {
-  test("tabs, thinking, files and the waterfall work", async ({ page }) => {
+  test("the recap's tabs, thinking, meter, files and waterfall work", async ({ page }) => {
     await page.goto("/notes")
-    await scrollToMessage(page, "m6")
-    const tabs = page.getByRole("tablist", { name: "Other ways to add the key" })
-    await tabs.getByRole("tab", { name: "By hand" }).click()
-    await expect(page.getByRole("tabpanel")).toContainText("EXA_API_KEY=")
+    await scrollToMessage(page, "m92")
+    const run = page.getByRole("tablist", { name: "Run it" })
+    await run.getByRole("tab", { name: "Test" }).click()
+    await expect(page.locator("#m92").getByRole("tabpanel")).toContainText("npm run test:e2e")
 
-    await scrollToMessage(page, "m40")
-    const thinking = page.locator("#m40").getByRole("button", { name: /^Thought for/ })
-    await thinking.click()
-    await expect(page.locator("#m40 .w-thinking-panel")).toContainText("NO_MORE_CREDITS")
-    await expect(page.locator("#m40").getByRole("meter", { name: "Exa searches this month" })).toHaveAttribute("aria-valuenow", "1000")
+    const files = page.getByRole("tree", { name: "Files the notes demo adds" })
+    await expect(files.getByRole("treeitem", { name: /notes-list\.ts/ })).toBeVisible()
+    await files.getByRole("treeitem", { name: /^_components/ }).locator(".w-tree-label").first().click()
+    await expect(files.getByRole("treeitem", { name: /notes-list\.ts/ })).toBeHidden()
 
-    await scrollToMessage(page, "m58")
-    const files = page.getByRole("tree", { name: "Files this changes" })
-    await expect(files.getByRole("treeitem", { name: /matcher\.ts/ })).toBeVisible()
-    await files.getByRole("treeitem", { name: /^lib/ }).locator(".w-tree-label").first().click()
-    await expect(files.getByRole("treeitem", { name: /matcher\.ts/ })).toBeHidden()
-
-    await scrollToMessage(page, "m70")
+    await scrollToMessage(page, "m90")
     await expect(page.getByRole("treegrid", { name: /Page load/ }).getByRole("row")).not.toHaveCount(0)
+
+    await scrollToMessage(page, "m86")
+    await page.locator("#m86").getByRole("button", { name: /^Thought for/ }).click()
+    await expect(page.locator("#m86 .w-thinking-panel")).toContainText("retro")
+    await expect(page.locator("#m86").getByRole("meter", { name: "Exa searches this month" })).toHaveAttribute("aria-valuenow", "1000")
+    await expect(page.getByRole("list", { name: "Launch week" }).getByRole("listitem")).toHaveCount(5)
   })
 
   test("text around a widget can still be saved as a note", async ({ page }) => {
     await page.goto("/notes")
     await page.evaluate(() => localStorage.clear())
     await page.reload()
-    await scrollToMessage(page, "m22")
-    await selectText(page, "#m22 .msg-body p", "#m22 .msg-body p:last-of-type")
+    await selectText(page, "#m88 .msg-body p", "#m88 .msg-body p:last-of-type")
     await page.keyboard.press("n")
     await expect(page.getByRole("listbox", { name: "Notes" }).getByRole("option")).toHaveCount(1)
-    await expect(page.locator("#m22 mark.kept").first()).toBeVisible()
+    await expect(page.locator("#m88 mark.kept").first()).toBeVisible()
   })
 })
