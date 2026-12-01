@@ -129,9 +129,9 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 .shelf[data-over] .empty-box { background: var(--bg); }
 .card { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); transition: opacity 0.2s, border-color 0.15s; }
 .card:hover { border-color: var(--border-strong); }
-.card.flash { animation: card-in 0.18s var(--ease), card-ring 1.2s var(--ease); }
+.card.flash { animation: card-in 0.18s var(--ease), card-ring 1.4s var(--ease); }
 @keyframes card-in { from { scale: 0.98; } }
-@keyframes card-ring { 0%, 50% { border-color: var(--text); } }
+@keyframes card-ring { 0%, 55% { border-color: var(--nl); box-shadow: 0 0 0 0.5px var(--nl), 0 0 0 4px var(--nf); } }
 .card-text { font-size: 13px; line-height: 1.55; color: var(--text); white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .card-src { font-size: 12px; color: var(--text-3); display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .card-src::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--nl); }
