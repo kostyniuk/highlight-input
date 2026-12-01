@@ -338,9 +338,10 @@ export function ThreadNotes() {
           initialFocus="none"
         >
           <PopoverTitle className="sr-only">Selected text</PopoverTitle>
-          <button type="button" className="pop-btn" onClick={() => pending && save(pending)}>
+          <button type="button" className="pop-btn" aria-keyshortcuts="N" onClick={() => pending && save(pending)}>
             <span className="swatch" data-color={nextColor} aria-hidden="true" />
             Save note
+            <kbd className="pop-kbd" aria-hidden="true">N</kbd>
           </button>
         </PopoverContent>
       </Popover>

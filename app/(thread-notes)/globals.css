@@ -114,6 +114,7 @@ mark.kept.flash { animation: mark-flash 1.4s var(--ease); }
 @keyframes pop-in { from { opacity: 0; transform: translateY(3px); } }
 .pop-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--on-text); height: 30px; padding: 0 10px; border-radius: 6px; font-size: 13px; font-weight: 500; }
 .pop-btn:hover { background: color-mix(in srgb, var(--on-text) 14%, transparent); }
+.pop-kbd { font: 500 11px/1 var(--font-sans); padding: 3px 5px; border-radius: 4px; color: color-mix(in srgb, var(--on-text) 70%, transparent); background: color-mix(in srgb, var(--on-text) 14%, transparent); }
 
 /* notes */
 .shelf { height: 100%; display: flex; flex-direction: column; background: var(--bg-2); position: relative; transition: background 0.2s; }

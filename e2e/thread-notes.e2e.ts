@@ -245,3 +245,29 @@ test("the highlight input still loads at /", async ({ page }) => {
   await page.goto("/")
   await expect(page).toHaveTitle("Highlight input")
 })
+
+test.describe("theme", () => {
+  for (const path of ["/", "/notes"]) {
+    test(`the theme switch on ${path} applies and remembers a choice`, async ({ page }) => {
+      await page.goto(path)
+      const theme = page.getByRole("radiogroup", { name: "Theme" })
+      await expect(theme.getByRole("radio", { name: "System" })).toBeChecked()
+      await theme.getByRole("radio", { name: "Dark" }).click()
+      await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "dark")
+      const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+      await page.reload()
+      await expect(page.locator("html")).toHaveAttribute("data-color-scheme", "dark")
+      await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked()
+      await theme.getByRole("radio", { name: "Light" }).click()
+      await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(bg)
+    })
+  }
+})
+
+test("the Save note bar shows its N shortcut", async ({ page }) => {
+  await page.goto("/notes")
+  await selectText(page, "#m2 .msg-body p")
+  const save = page.getByRole("button", { name: "Save note" })
+  await expect(save).toHaveAttribute("aria-keyshortcuts", "N")
+  await expect(save.locator("kbd")).toHaveText("N")
+})
