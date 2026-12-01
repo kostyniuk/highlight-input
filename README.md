@@ -46,4 +46,4 @@ vercel env pull   # EXA_API_KEY for the highlight input, from the Exa integratio
 npm run dev
 ```
 
-Open http://localhost:3000 for the highlight input and http://localhost:3000/notes for Thread notes. `npm test` runs the highlight input's matcher and data tests.
+Open http://localhost:3000 for the highlight input and http://localhost:3000/notes for Thread notes. `npm test` runs the highlight input's matcher and data tests. `npm run test:e2e` builds the app and runs the Playwright end-to-end tests for Thread notes (`e2e/`).

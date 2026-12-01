@@ -43,3 +43,8 @@ next-env.d.ts
 # local screenshots
 /screenshots
 /.playwright-mcp
+
+# playwright
+/test-results
+/playwright-report
+/blob-report
