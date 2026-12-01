@@ -1,4 +1,13 @@
-# Highlight input
+# ui-sdk demos
+
+Interaction demos built with [ui-sdk](https://www.npmjs.com/package/@ui-sdk/react) and Next.js. Each demo is its own route with its own root layout, in a route group under `app/`.
+
+| Route | Demo | Code |
+|---|---|---|
+| `/` | Highlight input | `app/(highlight-input)`, `app/components`, `app/lib`, `app/api` |
+| `/notes` | Thread notes | `app/(thread-notes)` |
+
+## Highlight input
 
 A chat input that recognises companies, topics and commands as you type. 27 companies are built in, with their tickers (`$NVDA` or `NVDA`), and any other listed company is found live through [Exa](https://exa.ai). Every company's panel shows real news from the past month; only the Compare table uses sample numbers.
 
@@ -8,14 +17,33 @@ A chat input that recognises companies, topics and commands as you type. 27 comp
 - Type `/` for commands such as `/compare`.
 - A context panel opens for each company with its latest news from Exa and suggested questions. With two or three listed companies, a Compare tab lines up sample consensus numbers.
 
-Built with Next.js, [ui-sdk](https://www.npmjs.com/package/@ui-sdk/react) (TokenInput, TriggerMenu, Popover, Tabs, Toolbar), the CSS Custom Highlight API and Exa.
+Built with ui-sdk (TokenInput, TriggerMenu, Popover, Tabs, Toolbar), the CSS Custom Highlight API and Exa.
+
+Without `EXA_API_KEY`, or when Exa is out of credits, names come from a saved list of about 50 well-known listed companies and panels show sample data, labelled as such. Anything Exa already answered is still served from the cache.
+
+## Thread notes
+
+Keep what matters in a long AI chat. Select any part of the thread, even across paragraphs, code blocks and messages, and drag it into Notes, click Save note, or press N. Each note gets its own colour, keeps its highlight in the thread, and takes you back to where it was said when you click it.
+
+- **Notes panel:** drag notes to reorder them. On the keyboard, Space picks one up, arrows move it, Space drops it, Delete removes it and O opens it. J and K step through notes in thread order.
+- **Turn rail:** one line per turn down the left edge. Hover, or press and slide, to preview a turn; release or press Enter to jump there. Turns with notes show in their note's colour.
+- **Search:** Cmd+K searches notes first, then every line of the thread.
+
+Built from ui-sdk components (Popover, Resizable, Tooltip, Dialog, Command) and core behaviours:
+
+- `createReorder` and `createRovingFocus` in a notes-list primitive. Its open, move and remove actions are exposed to agents.
+- `createPreview` in a turn-rail primitive.
+- `bindDrag`, `bindDragPreview` and `createAutoScroll` for dragging a selection.
+- `createLocalStorage`, `announce` and `matchesShortcut`.
+
+Notes are kept in the browser's local storage.
 
 ## Run
 
 ```sh
 npm install
-vercel env pull   # EXA_API_KEY, from the Exa integration on Vercel
+vercel env pull   # EXA_API_KEY for the highlight input, from the Exa integration on Vercel
 npm run dev
 ```
 
-Without `EXA_API_KEY`, or when Exa is out of credits, names come from a saved list of about 50 well-known listed companies and panels show sample data, labelled as such. Anything Exa already answered is still served from the cache. `npm test` runs the matcher and data tests.
+Open http://localhost:3000 for the highlight input and http://localhost:3000/notes for Thread notes. `npm test` runs the highlight input's matcher and data tests.
