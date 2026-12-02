@@ -111,7 +111,7 @@ describe("findIssues", () => {
     const input = "# Hola de Nordvik\n\nLlega el lunes. Saludos de Lucía Ferrer."
     const opts = { names: ["Nordvik", "Lucía Ferrer"], target: "en", detect: detector({ "Llega el lunes.": d("es", 0.95) }) }
     const bad = await findIssues(input, parse("# Hello from NORDVIK Llega el lunes. Greetings from Lucía ferrer."), opts)
-    expect(bad.issues.map((i) => i.text)).toEqual(["Nordvik renamed", "Lucía Ferrer renamed", "Spanish left untranslated", "2 blocks run into 1"])
+    expect(bad.issues.map((i) => i.text)).toEqual(["Nordvik renamed", "Lucía Ferrer renamed", "Spanish left untranslated", "2 segments run into 1"])
     expect(bad.blocks[0].spans.filter((s) => s.issue).map((s) => s.text)).toEqual(["NORDVIK", "Llega el lunes.", "Lucía ferrer"])
     const good = await findIssues(input, parse("# Hello from Nordvik\n\nIt arrives on Monday. Greetings from Lucía Ferrer."), opts)
     expect(good.issues).toEqual([])

@@ -272,7 +272,7 @@ export async function findIssues(input: string, output: Block[], { names, target
   }
 
   // Structure: headings, paragraphs, list items and buttons should stay apart.
-  if (output.length < source.length) add(`${source.length} blocks run into ${output.length}`)
+  if (output.length < source.length) add(`${source.length} segments run into ${output.length}`)
 
   return { issues, blocks }
 }

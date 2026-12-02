@@ -232,3 +232,7 @@ sup.issue-n { margin-left: 2px; vertical-align: 6px; }
 .model-item { margin-left: 12px; }
 .run-all { margin-right: 6px; font-size: 12px; }
 .run-all:disabled { opacity: 0.4; }
+
+.skipped { color: var(--text-3); }
+.skipped-note { margin-left: 8px; font-size: 11px; font-style: italic; }
+.slot[data-slot-kind="EN"] { background: var(--gray-100); color: var(--text-3); }

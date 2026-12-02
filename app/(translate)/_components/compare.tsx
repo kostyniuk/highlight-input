@@ -29,13 +29,13 @@ The invoice is attached as usual.
 
 [Ver pedido](https://example.com/orders/4471)`
 
-const PROTECTED = ["星野精密", "Hoshino", "Nordvik Logistik", "Transportes Albarrán", "Lucía Ferrer"]
+const MASKED_NAMES = ["星野精密", "Hoshino", "Nordvik Logistik", "Transportes Albarrán", "Lucía Ferrer"]
 
 type Plain = { lang: string; confidence: number; blocks: Block[]; issues: Issue[] }
 type Final = { blocks: Block[]; issues: Issue[] }
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
-// Three steps, each with its own button: translate as is, split & protect, translate the blocks.
+// Three steps, each with its own button: translate as is, split into segments & mask, translate the segments.
 export function CompareDemo() {
   const supported = useSyncExternalStore(noSubscribe, isSupported, () => null)
   // `?video` hides Run all, so the recording shows only the three step buttons.
@@ -44,7 +44,7 @@ export function CompareDemo() {
   const [ready, setReady] = useState(false)
   const [text, setText] = useState(MIXED_SAMPLE)
   const [editing, setEditing] = useState(false)
-  const [protect, setProtect] = useState(PROTECTED)
+  const [maskedNames, setMaskedNames] = useState(MASKED_NAMES)
   const [draft, setDraft] = useState("")
   const [plain, setPlain] = useState<Plain | null>(null)
   const [issuesShown, setIssuesShown] = useState(0)
@@ -81,7 +81,7 @@ export function CompareDemo() {
   const translatePlain = async (animate = true) => {
     const id = run.current
     setBusy("plain")
-    const opts = await tools(protect)
+    const opts = await tools(maskedNames)
     const p = await translatePlainly(input, opts)
     const checked = await findIssues(input, p.blocks, opts)
     if (id !== run.current) return
@@ -96,7 +96,7 @@ export function CompareDemo() {
     }
   }
 
-  const splitAndProtect = async (names = protect, animate = true) => {
+  const splitAndMask = async (names = maskedNames, animate = true) => {
     const id = run.current
     setBusy("split")
     const p = await prepare(input, await tools(names))
@@ -113,7 +113,7 @@ export function CompareDemo() {
     return p
   }
 
-  const translateBlocks = async (from = prepared, names = protect, animate = true) => {
+  const translateSegments = async (from = prepared, names = maskedNames, animate = true) => {
     if (!from) return
     const id = run.current
     setBusy("blocks")
@@ -150,26 +150,26 @@ export function CompareDemo() {
     reset()
     await translatePlain()
     await wait(500)
-    const p = await splitAndProtect()
+    const p = await splitAndMask()
     await wait(500)
-    if (p) await translateBlocks(p)
+    if (p) await translateSegments(p)
   }
 
-  // Changing the protected names redoes whatever has already run, without the show.
-  const changeProtected = async (names: string[]) => {
-    setProtect(names)
+  // Changing the masked names redoes whatever has already run, without the show.
+  const changeMaskedNames = async (names: string[]) => {
+    setMaskedNames(names)
     run.current++
     if (plain) await translatePlain(false)
     if (!prepared) return
     const p = await prepare(input, await tools(names))
     setPrepared(p)
     setRowsShown(p.length)
-    if (final) await translateBlocks(p, names, false)
+    if (final) await translateSegments(p, names, false)
   }
 
   const addName = () => {
     const n = draft.trim()
-    if (n && !protect.includes(n)) void changeProtected([...protect, n])
+    if (n && !maskedNames.includes(n)) void changeMaskedNames([...maskedNames, n])
     setDraft("")
   }
 
@@ -207,14 +207,14 @@ export function CompareDemo() {
             <Step n={1}>Original text</Step>
             <span className="head-actions">
               <Popover>
-                <PopoverTrigger className="link-btn">Protected names · {protect.length}</PopoverTrigger>
+                <PopoverTrigger className="link-btn">Masked names · {maskedNames.length}</PopoverTrigger>
                 <PopoverContent className="keep-pop" side="bottom" align="end" sideOffset={8}>
                   <PopoverTitle className="keep-head">Never translated</PopoverTitle>
-                  <ul className="keep-list" aria-label="Protected names">
-                    {protect.map((n) => (
+                  <ul className="keep-list" aria-label="Masked names">
+                    {maskedNames.map((n) => (
                       <li key={n} className="keep-chip">
                         {n}
-                        <button type="button" aria-label={`Stop protecting ${n}`} onClick={() => void changeProtected(protect.filter((k) => k !== n))}>
+                        <button type="button" aria-label={`Stop masking ${n}`} onClick={() => void changeMaskedNames(maskedNames.filter((k) => k !== n))}>
                           ×
                         </button>
                       </li>
@@ -226,7 +226,7 @@ export function CompareDemo() {
                       addName()
                     }}
                   >
-                    <Input className="keep-input" aria-label="Add a protected name" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
+                    <Input className="keep-input" aria-label="Add a masked name" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
                   </form>
                 </PopoverContent>
               </Popover>
@@ -293,22 +293,19 @@ export function CompareDemo() {
           )}
         </section>
 
-        <section className="pane pane-in" aria-label="Blocks, names and links protected">
+        <section className="pane pane-in" aria-label="Segments, names and links masked">
           <div className="result-head">
-            <Step n={3}>Blocks, names &amp; links protected</Step>
+            <Step n={3}>Segments, names &amp; links masked</Step>
             {prepared ? (
               <span className="key" aria-hidden="true">
                 <span className="slot" data-slot-kind="N">N</span>name
                 <span className="slot" data-slot-kind="U">U</span>URL
                 <span className="slot" data-slot-kind="L">L</span>link
-                <span className="locked">
-                  <Lock />
-                </span>
-                English
+                <span className="slot" data-slot-kind="EN">EN</span>skipped
               </span>
             ) : (
-              <button type="button" className={`btn step-btn${plain ? " btn-primary" : ""}`} disabled={!canRun || busy !== null} onClick={() => void splitAndProtect()}>
-                Split &amp; protect
+              <button type="button" className={`btn step-btn${plain ? " btn-primary" : ""}`} disabled={!canRun || busy !== null} onClick={() => void splitAndMask()}>
+                Split into segments &amp; mask
               </button>
             )}
           </div>
@@ -316,7 +313,7 @@ export function CompareDemo() {
             {prepared ? (
               <ModelDoc prepared={prepared.slice(0, rowsShown)} active={filling ? blocksShown : -1} />
             ) : (
-              <span className="placeholder">Splits the text into blocks, detects each one&apos;s language and masks names, links, URLs and email addresses.</span>
+              <span className="placeholder">Splits the text into segments, detects each one&apos;s language and masks names, links, URLs and email addresses. English segments are skipped.</span>
             )}
           </div>
         </section>
@@ -328,8 +325,8 @@ export function CompareDemo() {
               <IssueCount n={final.issues.length} />
             ) : (
               !final && (
-                <button type="button" className="btn btn-primary step-btn" disabled={!prepared || rowsShown < prepared.length || busy !== null} title={prepared ? undefined : "Split first"} onClick={() => void translateBlocks()}>
-                  Translate blocks
+                <button type="button" className="btn btn-primary step-btn" disabled={!prepared || rowsShown < prepared.length || busy !== null} title={prepared ? undefined : "Split into segments first"} onClick={() => void translateSegments()}>
+                  Translate segments
                 </button>
               )
             )}
@@ -338,7 +335,7 @@ export function CompareDemo() {
             {final ? (
               <Doc blocks={final.blocks.slice(0, blocksShown)} />
             ) : (
-              <span className="placeholder">{prepared ? "Translates each block from its own language, then puts the protected parts back." : "Split first, then translate each block from its own language."}</span>
+              <span className="placeholder">{prepared ? "Translates each segment from its own language, then puts the masked parts back." : "Split first, then translate each segment from its own language."}</span>
             )}
           </div>
         </section>
@@ -417,23 +414,14 @@ function Spans({ spans, issuesShown }: { spans: Span[]; issuesShown: number }) {
   })
 }
 
-function Lock() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  )
-}
-
-/** The text as the model is given it: one row per block with its language, names, links, URLs and email addresses masked, English locked. */
+/** The text as the model is given it: one row per segment with its language, names, links, URLs and email addresses masked. English segments are skipped. */
 function ModelDoc({ prepared, active }: { prepared: Prepared[]; active: number }) {
   return prepared.map(({ block, lang, masked }, i) => {
     const Tag = block.kind === "heading" ? "h3" : block.kind === "button" ? "div" : "p"
     const body = !masked ? (
-      <span className="locked">
-        <Lock />
+      <span className="skipped">
         {block.spans.map((s) => s.text).join("")}
+        <span className="skipped-note">already English, not sent</span>
       </span>
     ) : (
       masked.text.split(/(\[[UNL]\d+\])/).map((part, j) => {

@@ -13,14 +13,14 @@ test("explains what's needed where the on-device APIs are missing", async ({ pag
   await expect(page.getByText("0 network requests")).toBeVisible()
 })
 
-test("the comparison page loads with its protected names, and steps wait their turn", async ({ page }) => {
+test("the comparison page loads with its masked names, and steps wait their turn", async ({ page }) => {
   await page.goto("/translate/compare")
   await expect(page.getByRole("region", { name: "Original text" })).toContainText("星野精密")
-  await page.getByRole("button", { name: "Protected names · 5" }).click()
-  await expect(page.getByRole("list", { name: "Protected names" }).getByRole("listitem")).toHaveCount(5)
-  await page.getByRole("textbox", { name: "Add a protected name" }).fill("Acme Robotics")
+  await page.getByRole("button", { name: "Masked names · 5" }).click()
+  await expect(page.getByRole("list", { name: "Masked names" }).getByRole("listitem")).toHaveCount(5)
+  await page.getByRole("textbox", { name: "Add a masked name" }).fill("Acme Robotics")
   await page.keyboard.press("Enter")
-  await expect(page.getByRole("list", { name: "Protected names" })).toContainText("Acme Robotics")
+  await expect(page.getByRole("list", { name: "Masked names" })).toContainText("Acme Robotics")
   await page.keyboard.press("Escape")
-  await expect(page.getByRole("button", { name: "Translate blocks" })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "Translate segments" })).toBeDisabled()
 })
