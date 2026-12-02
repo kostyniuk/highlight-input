@@ -253,7 +253,7 @@ function ModelProgress({ label, value }: { label: string; value: number }) {
 const noSubscribe = () => () => {}
 
 /** Whether the browser is online, and how many requests the page has made since it loaded. */
-function useNetwork() {
+export function useNetwork() {
   const [online, setOnline] = useState(true)
   const [requests, setRequests] = useState(0)
   useEffect(() => {

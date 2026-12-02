@@ -15,7 +15,7 @@ type TranslatorStatic = {
   create(options: Pair & { monitor?: (m: Monitor) => void }): Promise<Translator>
 }
 export type Detection = { detectedLanguage: string; confidence: number }
-type Detector = { detect(text: string, options?: { signal?: AbortSignal }): Promise<Detection[]> }
+export type Detector = { detect(text: string, options?: { signal?: AbortSignal }): Promise<Detection[]> }
 type DetectorStatic = {
   availability(): Promise<Availability>
   create(options?: { monitor?: (m: Monitor) => void }): Promise<Detector>
