@@ -62,10 +62,14 @@ export function TranslateDemo() {
     d.then((det) => det.detect(trimmed, { signal: ac.signal }))
       .then((results) => {
         const top = results[0]
-        setDetection(top && top.detectedLanguage !== "und" && top.confidence >= 0.5 && longEnough(trimmed) ? top : null)
+        // Keep the last sure language through a half-typed word that briefly lowers every score, so
+        // the bars and the translation don't blink out mid-sentence. Only too-short text clears it.
+        const sure = top && top.detectedLanguage !== "und" && top.confidence >= 0.5
+        if (!longEnough(trimmed)) setDetection(null)
+        else if (sure) setDetection(top)
         const found = results.filter((r) => r.detectedLanguage !== "und")
         setBars((rows) => keepRows(rows, found))
-        setRaw(results.slice(0, 4))
+        setRaw(results.filter((r) => r.confidence >= 0.01).slice(0, 4))
       })
       .catch(() => {})
     return () => ac.abort()
@@ -269,8 +273,9 @@ export function TranslateDemo() {
               <div className="hood-head">detect.js</div>
               <pre className="code">
                 <span className="c-key">const</span> results = <span className="c-key">await</span> detector.<span className="c-fn">detect</span>(text){"\n"}
-                results.<span className="c-fn">forEach</span>((r) <span className="c-key">=&gt;</span>
-                {"\n  "}console.<span className="c-fn">log</span>(<span className="c-str">`${"{"}r.detectedLanguage{"}"}: ${"{"}r.confidence{"}"}`</span>){"\n"})
+                <span className="c-key">for</span> (<span className="c-key">const</span> {"{"} detectedLanguage, confidence {"}"} <span className="c-key">of</span> results){"\n"}
+                {"  "}<span className="c-key">if</span> (confidence &gt;= 0.01){"\n"}
+                {"    "}console.<span className="c-fn">log</span>(<span className="c-str">`${"{"}detectedLanguage{"}"}: ${"{"}confidence.<span className="c-fn">toFixed</span>(2){"}"}`</span>)
               </pre>
             </section>
             <section className="hood-pane" aria-label="Console">
@@ -285,7 +290,7 @@ export function TranslateDemo() {
                 {live ? (
                   raw.map((r) => (
                     <span key={r.detectedLanguage} className="c-out">
-                      <span className="c-lang">{r.detectedLanguage}</span>: {r.confidence}
+                      <span className="c-lang">{r.detectedLanguage}</span>: {r.confidence.toFixed(2)}
                       {"\n"}
                     </span>
                   ))
