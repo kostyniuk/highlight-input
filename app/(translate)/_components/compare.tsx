@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Input } from "@ui-sdk/react/input"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover"
 import { Textarea } from "@ui-sdk/react/textarea"
 import { ThemeSwitch } from "../../_shared/theme"
 import { createDetector, detectorAvailability, isSupported, translatorAvailability, translatorFor, type Detector } from "./on-device"
@@ -135,10 +136,10 @@ export function CompareDemo() {
   const source = parse(text)
   const showPlain = phase !== "idle" && result
   const careful = result?.careful.blocks ?? []
-  const tagged = phase === "tags" || phase === "mask" || phase === "fill" || phase === "done"
+  const modelView = phase === "tags" ? "tags" : phase === "mask" || phase === "fill" || phase === "done" ? "mask" : null
 
   return (
-    <div className="page page-wide">
+    <div className="page page-grid">
       <header className="bar">
         <h1>Translate mixed text</h1>
         <div className="status" aria-label="Network">
@@ -155,13 +156,39 @@ export function CompareDemo() {
 
       {supported === false && <p className="notice">This demo needs Chrome 138 or later on desktop, which has the Translator and LanguageDetector APIs built in.</p>}
 
-      <main className="compare compare-3">
-        <section className="source" aria-label="Original">
+      {/* Two pipelines side by side: each column is what the model is given, then what comes back. */}
+      <main className="grid4">
+        <section className="pane pane-in" aria-label="Original">
           <div className="result-head">
             <span className="result-title">Original</span>
+            <span className="result-sub">sent as is, in one call</span>
             <span className="head-actions">
+              <Popover>
+                <PopoverTrigger className="link-btn">Keep as is · {keep.length}</PopoverTrigger>
+                <PopoverContent className="keep-pop" side="bottom" align="end" sideOffset={8}>
+                  <PopoverTitle className="keep-head">Names to keep as is</PopoverTitle>
+                  <ul className="keep-list" aria-label="Names kept as is">
+                    {keep.map((n) => (
+                      <li key={n} className="keep-chip">
+                        {n}
+                        <button type="button" aria-label={`Stop keeping ${n}`} onClick={() => void rerun(keep.filter((k) => k !== n))}>
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      addName()
+                    }}
+                  >
+                    <Input className="keep-input" aria-label="Add a name to keep" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
+                  </form>
+                </PopoverContent>
+              </Popover>
               <button type="button" className="link-btn" onClick={() => setEditing((e) => !e)}>
-                {editing ? "Preview" : "Edit"}
+                {editing ? "Done" : "Edit"}
               </button>
               <button type="button" className="btn btn-primary" disabled={!ready || !input} onClick={() => void play()}>
                 Translate to English
@@ -171,46 +198,30 @@ export function CompareDemo() {
           {editing ? (
             <Textarea className="source-input" aria-label="Text to translate" value={text} onValueChange={(v) => setText(v)} spellCheck={false} />
           ) : (
-            <div className="doc doc-source" data-phase={phase}>
-              {phase === "mask" ? <MaskedDoc source={source} careful={careful} /> : <Doc blocks={tagged ? source.map((b, i) => ({ ...b, lang: careful[i]?.lang })) : source} tags={tagged} />}
+            <div className="doc">
+              <Doc blocks={source} />
             </div>
           )}
-          <div className="keep">
-            <div className="keep-head">
-              <span>Keep as is</span>
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => {
-                  setText(MIXED_SAMPLE)
-                  setEditing(false)
-                }}
-              >
-                Reset sample
-              </button>
-            </div>
-            <ul className="keep-list" aria-label="Names kept as is">
-              {keep.map((n) => (
-                <li key={n} className="keep-chip">
-                  {n}
-                  <button type="button" aria-label={`Stop keeping ${n}`} onClick={() => void rerun(keep.filter((k) => k !== n))}>
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                addName()
-              }}
-            >
-              <Input className="keep-input" aria-label="Add a name to keep" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
-            </form>
-          </div>
         </section>
 
-        <section className="result-pane" aria-label="Plain Translator API">
+        <section className="pane pane-in" aria-label="What the model gets">
+          <div className="result-head">
+            <span className="result-title">What the model gets</span>
+            <span className="result-sub">{modelView ? `${source.length} blocks, each in its own language` : "split, detected, masked"}</span>
+            <span className="key" aria-hidden="true">
+              <span className="slot" data-slot-kind="N">N</span>name
+              <span className="slot" data-slot-kind="U">U</span>URL
+              <span className="slot" data-slot-kind="L">L</span>link
+              <span className="locked">
+                <Lock />
+              </span>
+              English
+            </span>
+          </div>
+          <div className="doc">{modelView ? <ModelDoc source={source} careful={careful} masked={modelView === "mask"} /> : <span className="placeholder">Waiting for Translate</span>}</div>
+        </section>
+
+        <section className="pane pane-out" aria-label="Plain Translator API">
           <div className="result-head">
             <code className="result-code">translator.translate(text)</code>
             <span className="result-sub">→ English</span>
@@ -220,7 +231,7 @@ export function CompareDemo() {
             {showPlain ? (
               <>
                 <p className="doc-note">
-                  One call. The detector picked {nameOf(result.plain.lang)} ({Math.round(result.plain.confidence * 100)}%) for all of it.
+                  The detector picked {nameOf(result.plain.lang)} ({Math.round(result.plain.confidence * 100)}%) for all of it.
                 </p>
                 <Doc blocks={result.plain.blocks} issuesShown={issuesShown} />
               </>
@@ -240,25 +251,15 @@ export function CompareDemo() {
           )}
         </section>
 
-        <section className="result-pane" aria-label="With segmenting and masking">
+        <section className="pane pane-out" aria-label="With segmenting and masking">
           <div className="result-head">
             <span className="result-code">+ segment · detect · mask</span>
             <span className="result-sub">→ English</span>
             <IssueCount n={phase === "done" ? (result?.careful.issues.length ?? 0) : null} />
           </div>
-          <div className="doc">
-            {phase === "fill" || phase === "done" ? <Doc blocks={careful.slice(0, blocksShown)} tags /> : <span className="placeholder">English translation</span>}
-          </div>
-          <div className="legend" aria-hidden="true">
-            <span data-kept="name">names</span>
-            <span data-kept="link">links</span>
-            <span data-kept="url">URLs &amp; email</span>
-            <span data-kept="english">already English</span>
-          </div>
+          <div className="doc">{phase === "fill" || phase === "done" ? <Doc blocks={careful.slice(0, blocksShown)} /> : <span className="placeholder">English translation</span>}</div>
         </section>
       </main>
-
-      <p className="foot">All on-device, with Chrome&apos;s built-in LanguageDetector and Translator. The right column splits the text into blocks, picks each block&apos;s language, leaves English alone and masks names, links, URLs and email addresses before translating.</p>
     </div>
   )
 }
@@ -324,34 +325,42 @@ function Spans({ spans, issuesShown }: { spans: Span[]; issuesShown: number }) {
   })
 }
 
-/** The source as the model sees it: names, links, URLs and email addresses as placeholders, English locked. */
-function MaskedDoc({ source, careful }: { source: Block[]; careful: Block[] }) {
+function Lock() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  )
+}
+
+/** The source as the model is given it: one block at a time with its language, then names, links, URLs and email addresses masked and English locked. */
+function ModelDoc({ source, careful, masked }: { source: Block[]; careful: Block[]; masked: boolean }) {
   return source.map((b, i) => {
     const c = careful[i]
     const Tag = b.kind === "heading" ? "h3" : b.kind === "button" ? "div" : "p"
-    const body =
-      c?.masked === undefined ? (
-        <span className="locked">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="4" y="11" width="16" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-          </svg>
-          {b.spans.map((s) => s.text).join("")}
-        </span>
-      ) : (
-        c.masked.split(/(\[[UNL]\d+\])/).map((part, j) => {
-          const m = /^\[([UNL])\d+\]$/.exec(part)
-          return m ? (
-            <span key={j} className="slot" data-slot-kind={m[1]}>
-              {part.slice(1, -1)}
-            </span>
-          ) : (
-            <Fragment key={j}>{part}</Fragment>
-          )
-        })
-      )
+    const plainText = b.spans.map((s) => s.text).join("")
+    const body = !masked ? (
+      plainText
+    ) : c?.masked === undefined ? (
+      <span className="locked">
+        <Lock />
+        {plainText}
+      </span>
+    ) : (
+      c.masked.split(/(\[[UNL]\d+\])/).map((part, j) => {
+        const m = /^\[([UNL])\d+\]$/.exec(part)
+        return m ? (
+          <span key={j} className="slot" data-slot-kind={m[1]}>
+            {part.slice(1, -1)}
+          </span>
+        ) : (
+          <Fragment key={j}>{part}</Fragment>
+        )
+      })
+    )
     return (
-      <Tag key={i} className={`doc-block masked${b.kind === "item" ? " masked-item" : ""}`}>
+      <Tag key={i} className={`doc-block model-block${b.kind === "item" ? " model-item" : ""}`} style={{ animationDelay: masked ? undefined : `${i * 90}ms` }}>
         {c?.lang && <span className="lang-tag">{c.lang}</span>}
         {body}
       </Tag>

@@ -15,9 +15,10 @@ test("explains what's needed where the on-device APIs are missing", async ({ pag
 
 test("the comparison page loads with its keep-as-is list", async ({ page }) => {
   await page.goto("/translate/compare")
+  await expect(page.getByRole("region", { name: "Original" })).toContainText("星野精密")
+  await page.getByRole("button", { name: "Keep as is · 5" }).click()
   await expect(page.getByRole("list", { name: "Names kept as is" }).getByRole("listitem")).toHaveCount(5)
   await page.getByRole("textbox", { name: "Add a name to keep" }).fill("Acme Robotics")
   await page.keyboard.press("Enter")
   await expect(page.getByRole("list", { name: "Names kept as is" })).toContainText("Acme Robotics")
-  await expect(page.getByRole("region", { name: "Original" })).toContainText("星野精密")
 })

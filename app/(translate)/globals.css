@@ -186,3 +186,29 @@ sup.issue-n { margin-left: 2px; vertical-align: 6px; }
 .slot[data-slot-kind="L"] { background: var(--link-bg); }
 .locked { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; border-radius: 4px; background: var(--english-bg); }
 :root { --red: light-dark(#e5484d, #ff6369); }
+
+/* 2×2: each column is one pipeline, model input on top, English below */
+.page-grid { max-width: 1600px; justify-content: flex-start; padding-top: 4px; padding-bottom: 16px; }
+.grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 47fr 53fr; gap: 12px; height: max(720px, calc(100vh - 84px)); }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.pane-in { background: color-mix(in srgb, var(--bg-2) 55%, var(--bg)); }
+.pane .doc { flex: 1; min-height: 0; overflow: auto; padding: 12px 18px; font-size: 14.5px; line-height: 1.5; }
+.pane-out .doc { font-size: 16px; line-height: 1.55; }
+.pane .doc h3 { font-size: 16px; margin-bottom: 6px; }
+.pane-out .doc h3 { font-size: 18px; }
+.pane .doc p, .pane .doc ul { margin-bottom: 6px; }
+.pane-in .doc-button { margin-top: 2px; }
+.pane .source-input { flex: 1; height: auto; min-height: 0; padding: 14px 18px; font-size: 14px; line-height: 1.6; }
+.pane .issues { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 20px; }
+.key { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 11px; color: var(--text-3); }
+.key .slot { margin-left: 6px; animation: none; }
+.key .locked { margin-left: 6px; padding: 2px 4px; }
+.model-block { animation: det-in 0.35s var(--ease) backwards; }
+.model-item { margin-left: 18px; }
+.keep-pop { width: 320px; padding: 12px; display: grid; gap: 10px; background: var(--bg); border-radius: 10px; box-shadow: var(--shadow-menu); }
+.pane .placeholder { font-size: 14px; }
+@media (max-width: 900px) {
+  .grid4 { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
+  .pane { min-height: 280px; }
+  .pane .issues { grid-template-columns: 1fr; }
+}
