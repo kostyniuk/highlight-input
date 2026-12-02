@@ -6,6 +6,7 @@ Interaction demos built with [ui-sdk](https://www.npmjs.com/package/@ui-sdk/reac
 |---|---|---|
 | `/` | Highlight input | `app/(highlight-input)`, `app/components`, `app/lib`, `app/api` |
 | `/notes` | Thread notes | `app/(thread-notes)` |
+| `/translate` | On-device translation | `app/(translate)` |
 
 ## Highlight input
 
@@ -37,6 +38,14 @@ Built from ui-sdk components (Popover, Resizable, Tooltip, Dialog, Command) and 
 - `createLocalStorage`, `announce` and `matchesShortcut`.
 
 Notes are kept in the browser's local storage.
+
+## On-device translation
+
+Type or paste text in any language: Chrome's built-in LanguageDetector names it as you type, and its Translator translates it, all in the browser. The page shows whether you're online and counts its own network requests, so you can turn Wi-Fi off and watch it keep working. It has no analytics script, so the count stays at zero.
+
+- Needs desktop Chrome 138 or later. Other browsers get a notice.
+- A language pair that isn't installed yet shows a Download button, since Chrome only downloads a model after a click.
+- Built with ui-sdk's Textarea, Select, Meter (detection confidence) and Progress (model downloads).
 
 ## Run
 
