@@ -35,6 +35,8 @@ export function TranslateDemo() {
   const detector = useRef<ReturnType<typeof createDetector> | null>(null)
   const [text, setText] = useState("")
   const [detection, setDetection] = useState<Detection | null>(null)
+  // The two likeliest languages, each keeping its row, so you can watch one drain as the other fills.
+  const [bars, setBars] = useState<Detection[]>([])
   const [target, setTarget] = useState("en")
   const [out, setOut] = useState<Output>({ text: "", status: "idle", progress: 0 })
   const [models, setModels] = useState(0)
@@ -58,6 +60,8 @@ export function TranslateDemo() {
       .then((results) => {
         const top = results[0]
         setDetection(top && top.detectedLanguage !== "und" && top.confidence >= 0.5 && longEnough(trimmed) ? top : null)
+        const found = results.filter((r) => r.detectedLanguage !== "und")
+        setBars((rows) => keepRows(rows, found))
       })
       .catch(() => {})
     return () => ac.abort()
@@ -154,13 +158,17 @@ export function TranslateDemo() {
         <section className="pane" aria-label="Source">
           <div className="pane-head">
             {detection && trimmed ? (
-              <Meter key={detection.detectedLanguage} className="det" value={Math.round(detection.confidence * 100)} max={100} format={(v) => `${v}%`}>
-                <MeterLabel className="det-name">{nameOf(detection.detectedLanguage)}</MeterLabel>
-                <MeterTrack className="det-track">
-                  <MeterIndicator className="det-fill" />
-                </MeterTrack>
-                <MeterValue className="det-value" />
-              </Meter>
+              <div className="bars" aria-label="Detected language">
+                {bars.map((b) => (
+                  <Meter key={b.detectedLanguage} className="lang-bar" data-lead={b.detectedLanguage === detection.detectedLanguage ? "" : undefined} value={Math.round(b.confidence * 100)} max={100} format={(v) => `${v}%`}>
+                    <MeterLabel className="lang-bar-name">{nameOf(b.detectedLanguage)}</MeterLabel>
+                    <MeterTrack className="lang-bar-track">
+                      <MeterIndicator className="lang-bar-fill" />
+                    </MeterTrack>
+                    <MeterValue className="lang-bar-value" />
+                  </Meter>
+                ))}
+              </div>
             ) : (
               <span className="det-wait">{detectorState === "available" && trimmed ? "Detecting…" : "Detect language"}</span>
             )}
@@ -214,7 +222,16 @@ export function TranslateDemo() {
               </SelectContent>
             </Select>
           </div>
-          <output className="result" aria-live="polite" data-status={shown.status} lang={shown.status === "same" ? source : target}>
+          {source && source !== target && shown.text && (
+            <p className="route">
+              Translating from{" "}
+              <b key={source} className="route-from">
+                {nameOf(source)}
+              </b>{" "}
+              → {nameOf(target)}
+            </p>
+          )}
+          <output key={source} className="result" aria-live="polite" data-status={shown.status} lang={shown.status === "same" ? source : target}>
             {shown.text || <span className="placeholder">Translation</span>}
           </output>
           <div className="model">
@@ -237,6 +254,21 @@ export function TranslateDemo() {
       <p className="foot">Detection and translation run in the browser, with Chrome&apos;s built-in LanguageDetector and Translator APIs. The text never leaves this device.</p>
     </div>
   )
+}
+
+/** Keeps each language in the row it started in; a newcomer to the top two takes the weaker row. */
+function keepRows(rows: Detection[], found: Detection[]): Detection[] {
+  const confidence = (lang: string) => found.find((f) => f.detectedLanguage === lang)?.confidence ?? 0
+  let langs = rows.map((r) => r.detectedLanguage)
+  for (const c of found.slice(0, 2)) {
+    if (langs.includes(c.detectedLanguage)) continue
+    if (langs.length < 2) langs.push(c.detectedLanguage)
+    else {
+      const weaker = confidence(langs[0]) <= confidence(langs[1]) ? langs[0] : langs[1]
+      langs = langs.map((l) => (l === weaker ? c.detectedLanguage : l))
+    }
+  }
+  return langs.map((lang) => ({ detectedLanguage: lang, confidence: confidence(lang) }))
 }
 
 function ModelProgress({ label, value }: { label: string; value: number }) {

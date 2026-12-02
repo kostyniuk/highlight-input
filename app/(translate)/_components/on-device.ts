@@ -62,9 +62,12 @@ export function translatorFor(pair: Pair, onProgress?: (loaded: number) => void)
   return t
 }
 
-/** Streams the translation where Chrome supports it, else returns it in one piece. */
+/**
+ * Streams long text where Chrome supports it; short text comes back in one piece, since it takes a
+ * few milliseconds and streaming it would flash a half-translated first chunk on every keystroke.
+ */
 export async function translate(translator: Translator, text: string, onText: (text: string) => void) {
-  if (!translator.translateStreaming) return onText(await translator.translate(text))
+  if (!translator.translateStreaming || text.length < 1000) return onText(await translator.translate(text))
   let out = ""
   const reader = translator.translateStreaming(text).getReader()
   for (;;) {
