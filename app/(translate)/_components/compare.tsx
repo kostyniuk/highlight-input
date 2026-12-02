@@ -160,8 +160,7 @@ export function CompareDemo() {
       <main className="grid4">
         <section className="pane pane-in" aria-label="Original">
           <div className="result-head">
-            <span className="result-title">Original</span>
-            <span className="result-sub">sent as is, in one call</span>
+            <Step n={1}>Original text</Step>
             <span className="head-actions">
               <Popover>
                 <PopoverTrigger className="link-btn">Keep as is · {keep.length}</PopoverTrigger>
@@ -204,27 +203,10 @@ export function CompareDemo() {
           )}
         </section>
 
-        <section className="pane pane-in" aria-label="What the model gets">
+        <section className="pane pane-out" aria-label="Default API result">
           <div className="result-head">
-            <span className="result-title">What the model gets</span>
-            <span className="result-sub">{modelView ? `${source.length} blocks, each in its own language` : "split, detected, masked"}</span>
-            <span className="key" aria-hidden="true">
-              <span className="slot" data-slot-kind="N">N</span>name
-              <span className="slot" data-slot-kind="U">U</span>URL
-              <span className="slot" data-slot-kind="L">L</span>link
-              <span className="locked">
-                <Lock />
-              </span>
-              English
-            </span>
-          </div>
-          <div className="doc">{modelView ? <ModelDoc source={source} careful={careful} masked={modelView === "mask"} /> : <span className="placeholder">Waiting for Translate</span>}</div>
-        </section>
-
-        <section className="pane pane-out" aria-label="Plain Translator API">
-          <div className="result-head">
+            <Step n={2}>Default API result</Step>
             <code className="result-code">translator.translate(text)</code>
-            <span className="result-sub">→ English</span>
             <IssueCount n={showPlain ? issuesShown : null} />
           </div>
           <div className="doc">
@@ -251,16 +233,41 @@ export function CompareDemo() {
           )}
         </section>
 
-        <section className="pane pane-out" aria-label="With segmenting and masking">
+        <section className="pane pane-in" aria-label="Split into blocks, names and links protected">
           <div className="result-head">
-            <span className="result-code">+ segment · detect · mask</span>
-            <span className="result-sub">→ English</span>
+            <Step n={3}>Split into blocks, names &amp; links protected</Step>
+            <span className="key" aria-hidden="true">
+              <span className="slot" data-slot-kind="N">N</span>name
+              <span className="slot" data-slot-kind="U">U</span>URL
+              <span className="slot" data-slot-kind="L">L</span>link
+              <span className="locked">
+                <Lock />
+              </span>
+              English
+            </span>
+          </div>
+          <div className="doc">{modelView ? <ModelDoc source={source} careful={careful} masked={modelView === "mask"} /> : <span className="placeholder">Waiting for Translate</span>}</div>
+        </section>
+
+        <section className="pane pane-out" aria-label="Final result">
+          <div className="result-head">
+            <Step n={4}>Final result</Step>
+            <span className="result-sub">same API, one block at a time</span>
             <IssueCount n={phase === "done" ? (result?.careful.issues.length ?? 0) : null} />
           </div>
           <div className="doc">{phase === "fill" || phase === "done" ? <Doc blocks={careful.slice(0, blocksShown)} /> : <span className="placeholder">English translation</span>}</div>
         </section>
       </main>
     </div>
+  )
+}
+
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <span className="step">
+      <span className="step-n">{n}</span>
+      {children}
+    </span>
   )
 }
 

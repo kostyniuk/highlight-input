@@ -212,3 +212,12 @@ sup.issue-n { margin-left: 2px; vertical-align: 6px; }
   .pane { min-height: 280px; }
   .pane .issues { grid-template-columns: 1fr; }
 }
+
+/* numbered steps, read left to right then down */
+.grid4 { grid-template-rows: 1fr 1fr; }
+.step { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.step-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; }
+.pane .result-code { font-size: 12px; color: var(--text-3); }
+.pane .doc, .pane-out .doc { font-size: 15px; line-height: 1.55; }
+.pane .doc h3, .pane-out .doc h3 { font-size: 16.5px; }
+.pane-out { background: var(--bg); }
