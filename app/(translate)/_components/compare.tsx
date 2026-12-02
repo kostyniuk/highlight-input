@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/r
 import { Textarea } from "@ui-sdk/react/textarea"
 import { ThemeSwitch } from "../../_shared/theme"
 import { createDetector, detectorAvailability, isSupported, translatorAvailability, translatorFor, type Detector } from "./on-device"
-import { findIssues, parse, translateCarefully, translatePlainly, type Block, type Issue, type Span } from "./pipeline"
+import { findIssues, parse, prepare, translatePlainly, translatePrepared, type Block, type Issue, type Prepared, type Span } from "./pipeline"
 import { useNetwork } from "./translate"
 
 const TARGET = "en"
@@ -29,28 +29,30 @@ The invoice is attached as usual.
 
 [Ver pedido](https://example.com/orders/4471)`
 
-const KEEP = ["星野精密", "Hoshino", "Nordvik Logistik", "Transportes Albarrán", "Lucía Ferrer"]
+const PROTECTED = ["星野精密", "Hoshino", "Nordvik Logistik", "Transportes Albarrán", "Lucía Ferrer"]
 
-type Result = {
-  plain: { lang: string; confidence: number; blocks: Block[]; issues: Issue[] }
-  careful: { blocks: Block[]; issues: Issue[] }
-}
-// The show after Translate: the plain result and its issues, then the source X-rayed (languages,
-// then masks), then the careful result block by block.
-type Phase = "idle" | "plain" | "tags" | "mask" | "fill" | "done"
+type Plain = { lang: string; confidence: number; blocks: Block[]; issues: Issue[] }
+type Final = { blocks: Block[]; issues: Issue[] }
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
+// Three steps, each with its own button: translate as is, split & protect, translate the blocks.
 export function CompareDemo() {
   const supported = useSyncExternalStore(noSubscribe, isSupported, () => null)
+  // `?video` hides Run all, so the recording shows only the three step buttons.
+  const video = useSyncExternalStore(noSubscribe, () => location.search.includes("video"), () => false)
   const detector = useRef<Promise<Detector> | null>(null)
   const [ready, setReady] = useState(false)
   const [text, setText] = useState(MIXED_SAMPLE)
   const [editing, setEditing] = useState(false)
-  const [keep, setKeep] = useState(KEEP)
+  const [protect, setProtect] = useState(PROTECTED)
   const [draft, setDraft] = useState("")
-  const [result, setResult] = useState<Result | null>(null)
-  const [phase, setPhase] = useState<Phase>("idle")
+  const [plain, setPlain] = useState<Plain | null>(null)
   const [issuesShown, setIssuesShown] = useState(0)
+  const [prepared, setPrepared] = useState<Prepared[] | null>(null)
+  const [rowsShown, setRowsShown] = useState(0)
+  const [final, setFinal] = useState<Final | null>(null)
   const [blocksShown, setBlocksShown] = useState(0)
+  const [busy, setBusy] = useState<"plain" | "split" | "blocks" | null>(null)
   const network = useNetwork()
   const run = useRef(0)
 
@@ -65,84 +67,127 @@ export function CompareDemo() {
 
   const input = text.trim()
 
-  const compute = async (names: string[]): Promise<Result | null> => {
-    const d = detector.current
-    if (!d || !input) return null
-    const det = await d
-    const detect = (t: string) => det.detect(t)
+  const tools = async (names: string[]) => {
+    const det = await detector.current!
     const translate = async (t: string, from: string) => {
       const pair = { sourceLanguage: from, targetLanguage: TARGET }
       // A pair without a model stays as written here; the main demo offers the download.
       if ((await translatorAvailability(pair)) !== "available") return t
       return (await translatorFor(pair)).translate(t)
     }
-    const opts = { names, target: TARGET, detect, translate }
-    const [plain, careful] = await Promise.all([translatePlainly(input, opts), translateCarefully(input, opts)])
-    const [p, c] = await Promise.all([findIssues(input, plain.blocks, opts), findIssues(input, careful, opts)])
-    return { plain: { ...plain, blocks: p.blocks, issues: p.issues }, careful: { blocks: c.blocks, issues: c.issues } }
+    return { names, target: TARGET, detect: (t: string) => det.detect(t), translate }
   }
 
-  const play = async () => {
-    const id = ++run.current
-    setEditing(false)
-    const r = await compute(keep)
-    if (!r || id !== run.current) return
-    const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
-    const still = () => id === run.current
-    setResult(r)
+  const translatePlain = async (animate = true) => {
+    const id = run.current
+    setBusy("plain")
+    const opts = await tools(protect)
+    const p = await translatePlainly(input, opts)
+    const checked = await findIssues(input, p.blocks, opts)
+    if (id !== run.current) return
+    setPlain({ ...p, blocks: checked.blocks, issues: checked.issues })
+    setBusy(null)
+    if (!animate) return setIssuesShown(checked.issues.length)
     setIssuesShown(0)
-    setBlocksShown(0)
-    setPhase("plain")
-    for (let i = 1; i <= r.plain.issues.length; i++) {
-      await wait(i === 1 ? 700 : 380)
-      if (!still()) return
+    for (let i = 1; i <= checked.issues.length; i++) {
+      await wait(i === 1 ? 600 : 360)
+      if (id !== run.current) return
       setIssuesShown(i)
     }
-    await wait(700)
-    if (!still()) return
-    setPhase("tags")
-    await wait(1100)
-    if (!still()) return
-    setPhase("mask")
-    await wait(1500)
-    if (!still()) return
-    setPhase("fill")
-    for (let i = 1; i <= r.careful.blocks.length; i++) {
-      setBlocksShown(i)
-      await wait(260)
-      if (!still()) return
-    }
-    setPhase("done")
   }
 
-  // After the first run, changing what to keep shows its effect right away.
-  const rerun = async (names: string[]) => {
-    setKeep(names)
-    if (phase !== "done") return
-    const id = ++run.current
-    const r = await compute(names)
-    if (!r || id !== run.current) return
-    setResult(r)
-    setIssuesShown(r.plain.issues.length)
-    setBlocksShown(r.careful.blocks.length)
+  const splitAndProtect = async (names = protect, animate = true) => {
+    const id = run.current
+    setBusy("split")
+    const p = await prepare(input, await tools(names))
+    if (id !== run.current) return
+    setPrepared(p)
+    setBusy(null)
+    if (animate)
+      for (let i = 1; i <= p.length; i++) {
+        setRowsShown(i)
+        await wait(120)
+        if (id !== run.current) return
+      }
+    setRowsShown(p.length)
+    return p
+  }
+
+  const translateBlocks = async (from = prepared, names = protect, animate = true) => {
+    if (!from) return
+    const id = run.current
+    setBusy("blocks")
+    const opts = await tools(names)
+    const blocks = await translatePrepared(from, opts)
+    const checked = await findIssues(input, blocks, opts)
+    if (id !== run.current) return
+    setBusy(null)
+    if (!animate) {
+      setFinal(checked)
+      return setBlocksShown(checked.blocks.length)
+    }
+    setBlocksShown(0)
+    setFinal(checked)
+    for (let i = 1; i <= checked.blocks.length; i++) {
+      await wait(300)
+      if (id !== run.current) return
+      setBlocksShown(i)
+    }
+  }
+
+  const reset = () => {
+    run.current++
+    setPlain(null)
+    setPrepared(null)
+    setFinal(null)
+    setIssuesShown(0)
+    setRowsShown(0)
+    setBlocksShown(0)
+    setBusy(null)
+  }
+
+  const runAll = async () => {
+    reset()
+    await translatePlain()
+    await wait(500)
+    const p = await splitAndProtect()
+    await wait(500)
+    if (p) await translateBlocks(p)
+  }
+
+  // Changing the protected names redoes whatever has already run, without the show.
+  const changeProtected = async (names: string[]) => {
+    setProtect(names)
+    run.current++
+    if (plain) await translatePlain(false)
+    if (!prepared) return
+    const p = await prepare(input, await tools(names))
+    setPrepared(p)
+    setRowsShown(p.length)
+    if (final) await translateBlocks(p, names, false)
   }
 
   const addName = () => {
     const n = draft.trim()
-    if (n && !keep.includes(n)) void rerun([...keep, n])
+    if (n && !protect.includes(n)) void changeProtected([...protect, n])
     setDraft("")
   }
 
   const source = parse(text)
-  const showPlain = phase !== "idle" && result
-  const careful = result?.careful.blocks ?? []
-  const modelView = phase === "tags" ? "tags" : phase === "mask" || phase === "fill" || phase === "done" ? "mask" : null
+  const ran = !!(plain || prepared || final)
+  const filling = final !== null && blocksShown < final.blocks.length
+  const canRun = ready && !!input && !editing
 
   return (
     <div className="page page-grid">
       <header className="bar">
         <h1>Translate mixed text</h1>
         <div className="status" aria-label="Network">
+          {!video && (
+            <button type="button" className="link-btn run-all" disabled={!canRun || busy !== null} onClick={() => void runAll()}>
+              Run all ▸
+            </button>
+          )}
           <span className="chip" data-online={network.online ? "" : undefined}>
             <span className="dot" aria-hidden="true" />
             {network.online ? "Online" : "Offline"}
@@ -156,21 +201,20 @@ export function CompareDemo() {
 
       {supported === false && <p className="notice">This demo needs Chrome 138 or later on desktop, which has the Translator and LanguageDetector APIs built in.</p>}
 
-      {/* Two pipelines side by side: each column is what the model is given, then what comes back. */}
       <main className="grid4">
-        <section className="pane pane-in" aria-label="Original">
+        <section className="pane pane-in" aria-label="Original text">
           <div className="result-head">
             <Step n={1}>Original text</Step>
             <span className="head-actions">
               <Popover>
-                <PopoverTrigger className="link-btn">Keep as is · {keep.length}</PopoverTrigger>
+                <PopoverTrigger className="link-btn">Protected names · {protect.length}</PopoverTrigger>
                 <PopoverContent className="keep-pop" side="bottom" align="end" sideOffset={8}>
-                  <PopoverTitle className="keep-head">Names to keep as is</PopoverTitle>
-                  <ul className="keep-list" aria-label="Names kept as is">
-                    {keep.map((n) => (
+                  <PopoverTitle className="keep-head">Never translated</PopoverTitle>
+                  <ul className="keep-list" aria-label="Protected names">
+                    {protect.map((n) => (
                       <li key={n} className="keep-chip">
                         {n}
-                        <button type="button" aria-label={`Stop keeping ${n}`} onClick={() => void rerun(keep.filter((k) => k !== n))}>
+                        <button type="button" aria-label={`Stop protecting ${n}`} onClick={() => void changeProtected(protect.filter((k) => k !== n))}>
                           ×
                         </button>
                       </li>
@@ -182,16 +226,25 @@ export function CompareDemo() {
                       addName()
                     }}
                   >
-                    <Input className="keep-input" aria-label="Add a name to keep" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
+                    <Input className="keep-input" aria-label="Add a protected name" placeholder="Add a company, product or person" value={draft} onValueChange={(v) => setDraft(v)} />
                   </form>
                 </PopoverContent>
               </Popover>
-              <button type="button" className="link-btn" onClick={() => setEditing((e) => !e)}>
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  if (!editing) reset()
+                  setEditing((e) => !e)
+                }}
+              >
                 {editing ? "Done" : "Edit"}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!ready || !input} onClick={() => void play()}>
-                Translate to English
-              </button>
+              {ran && (
+                <button type="button" className="link-btn" onClick={reset}>
+                  Reset
+                </button>
+              )}
             </span>
           </div>
           {editing ? (
@@ -206,24 +259,31 @@ export function CompareDemo() {
         <section className="pane pane-out" aria-label="Default API result">
           <div className="result-head">
             <Step n={2}>Default API result</Step>
-            <code className="result-code">translator.translate(text)</code>
-            <IssueCount n={showPlain ? issuesShown : null} />
-          </div>
-          <div className="doc">
-            {showPlain ? (
-              <>
-                <p className="doc-note">
-                  The detector picked {nameOf(result.plain.lang)} ({Math.round(result.plain.confidence * 100)}%) for all of it.
-                </p>
-                <Doc blocks={result.plain.blocks} issuesShown={issuesShown} />
-              </>
+            {plain ? (
+              <IssueCount n={issuesShown} />
             ) : (
-              <span className="placeholder">English translation</span>
+              <button type="button" className="btn btn-primary step-btn" disabled={!canRun || busy !== null} onClick={() => void translatePlain()}>
+                Translate
+              </button>
             )}
           </div>
-          {showPlain && issuesShown > 0 && (
+          <div className="doc">
+            {plain ? (
+              <>
+                <p className="doc-note">
+                  <code>translator.translate(text)</code> on the whole text. The detector picked {nameOf(plain.lang)} ({Math.round(plain.confidence * 100)}%) for all of it.
+                </p>
+                <Doc blocks={plain.blocks} issuesShown={issuesShown} />
+              </>
+            ) : (
+              <span className="placeholder">
+                Runs <code>translator.translate(text)</code> on the whole text.
+              </span>
+            )}
+          </div>
+          {plain && issuesShown > 0 && (
             <ol className="issues" aria-label="Issues">
-              {result.plain.issues.slice(0, issuesShown).map((i) => (
+              {plain.issues.slice(0, issuesShown).map((i) => (
                 <li key={i.n}>
                   <span className="issue-n">{i.n}</span>
                   {i.text}
@@ -233,29 +293,54 @@ export function CompareDemo() {
           )}
         </section>
 
-        <section className="pane pane-in" aria-label="Split into blocks, names and links protected">
+        <section className="pane pane-in" aria-label="Blocks, names and links protected">
           <div className="result-head">
-            <Step n={3}>Split into blocks, names &amp; links protected</Step>
-            <span className="key" aria-hidden="true">
-              <span className="slot" data-slot-kind="N">N</span>name
-              <span className="slot" data-slot-kind="U">U</span>URL
-              <span className="slot" data-slot-kind="L">L</span>link
-              <span className="locked">
-                <Lock />
+            <Step n={3}>Blocks, names &amp; links protected</Step>
+            {prepared ? (
+              <span className="key" aria-hidden="true">
+                <span className="slot" data-slot-kind="N">N</span>name
+                <span className="slot" data-slot-kind="U">U</span>URL
+                <span className="slot" data-slot-kind="L">L</span>link
+                <span className="locked">
+                  <Lock />
+                </span>
+                English
               </span>
-              English
-            </span>
+            ) : (
+              <button type="button" className={`btn step-btn${plain ? " btn-primary" : ""}`} disabled={!canRun || busy !== null} onClick={() => void splitAndProtect()}>
+                Split &amp; protect
+              </button>
+            )}
           </div>
-          <div className="doc">{modelView ? <ModelDoc source={source} careful={careful} masked={modelView === "mask"} /> : <span className="placeholder">Waiting for Translate</span>}</div>
+          <div className="doc">
+            {prepared ? (
+              <ModelDoc prepared={prepared.slice(0, rowsShown)} active={filling ? blocksShown : -1} />
+            ) : (
+              <span className="placeholder">Splits the text into blocks, detects each one&apos;s language and masks names, links, URLs and email addresses.</span>
+            )}
+          </div>
         </section>
 
         <section className="pane pane-out" aria-label="Final result">
           <div className="result-head">
             <Step n={4}>Final result</Step>
-            <span className="result-sub">same API, one block at a time</span>
-            <IssueCount n={phase === "done" ? (result?.careful.issues.length ?? 0) : null} />
+            {final && !filling ? (
+              <IssueCount n={final.issues.length} />
+            ) : (
+              !final && (
+                <button type="button" className="btn btn-primary step-btn" disabled={!prepared || rowsShown < prepared.length || busy !== null} title={prepared ? undefined : "Split first"} onClick={() => void translateBlocks()}>
+                  Translate blocks
+                </button>
+              )
+            )}
           </div>
-          <div className="doc">{phase === "fill" || phase === "done" ? <Doc blocks={careful.slice(0, blocksShown)} /> : <span className="placeholder">English translation</span>}</div>
+          <div className="doc">
+            {final ? (
+              <Doc blocks={final.blocks.slice(0, blocksShown)} />
+            ) : (
+              <span className="placeholder">{prepared ? "Translates each block from its own language, then puts the protected parts back." : "Split first, then translate each block from its own language."}</span>
+            )}
+          </div>
         </section>
       </main>
     </div>
@@ -341,21 +426,17 @@ function Lock() {
   )
 }
 
-/** The source as the model is given it: one block at a time with its language, then names, links, URLs and email addresses masked and English locked. */
-function ModelDoc({ source, careful, masked }: { source: Block[]; careful: Block[]; masked: boolean }) {
-  return source.map((b, i) => {
-    const c = careful[i]
-    const Tag = b.kind === "heading" ? "h3" : b.kind === "button" ? "div" : "p"
-    const plainText = b.spans.map((s) => s.text).join("")
+/** The text as the model is given it: one row per block with its language, names, links, URLs and email addresses masked, English locked. */
+function ModelDoc({ prepared, active }: { prepared: Prepared[]; active: number }) {
+  return prepared.map(({ block, lang, masked }, i) => {
+    const Tag = block.kind === "heading" ? "h3" : block.kind === "button" ? "div" : "p"
     const body = !masked ? (
-      plainText
-    ) : c?.masked === undefined ? (
       <span className="locked">
         <Lock />
-        {plainText}
+        {block.spans.map((s) => s.text).join("")}
       </span>
     ) : (
-      c.masked.split(/(\[[UNL]\d+\])/).map((part, j) => {
+      masked.text.split(/(\[[UNL]\d+\])/).map((part, j) => {
         const m = /^\[([UNL])\d+\]$/.exec(part)
         return m ? (
           <span key={j} className="slot" data-slot-kind={m[1]}>
@@ -367,8 +448,8 @@ function ModelDoc({ source, careful, masked }: { source: Block[]; careful: Block
       })
     )
     return (
-      <Tag key={i} className={`doc-block model-block${b.kind === "item" ? " model-item" : ""}`} style={{ animationDelay: masked ? undefined : `${i * 90}ms` }}>
-        {c?.lang && <span className="lang-tag">{c.lang}</span>}
+      <Tag key={i} className={`doc-block model-block${block.kind === "item" ? " model-item" : ""}`} data-active={i === active ? "" : undefined}>
+        <span className="lang-tag">{lang}</span>
         {body}
       </Tag>
     )

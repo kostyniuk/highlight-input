@@ -221,3 +221,14 @@ sup.issue-n { margin-left: 2px; vertical-align: 6px; }
 .pane .doc, .pane-out .doc { font-size: 15px; line-height: 1.55; }
 .pane .doc h3, .pane-out .doc h3 { font-size: 16.5px; }
 .pane-out { background: var(--bg); }
+
+/* one button per step */
+.step-btn { margin-left: auto; height: 28px; font-size: 13px; }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.pane .placeholder { display: block; max-width: 440px; color: var(--text-3); font-size: 14px; line-height: 1.5; }
+.pane .placeholder code, .doc-note code { font: 12px var(--font-geist-mono, ui-monospace), ui-monospace, monospace; padding: 1px 4px; border-radius: 4px; background: var(--gray-100); color: var(--text-2); }
+.model-block { transition: background 0.2s; border-radius: 6px; margin-left: -6px; margin-right: -6px; padding: 1px 6px; }
+.model-block[data-active] { background: color-mix(in srgb, var(--focus) 10%, transparent); }
+.model-item { margin-left: 12px; }
+.run-all { margin-right: 6px; font-size: 12px; }
+.run-all:disabled { opacity: 0.4; }

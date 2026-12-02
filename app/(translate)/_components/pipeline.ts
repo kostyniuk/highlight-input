@@ -113,7 +113,7 @@ function nameMatcher(names: string[]) {
   return parts.length ? new RegExp(parts.join("|"), "giu") : null
 }
 
-type Masked = { text: string; slots: Span[] }
+export type Masked = { text: string; slots: Span[] }
 
 function mask(block: Block, names: RegExp | null): Masked {
   const slots: Span[] = []
@@ -167,20 +167,29 @@ async function inPieces(masked: Masked, translate: (t: string) => Promise<string
 
 export type Options = { names: string[]; target: string; detect: Detect; translate: Translate }
 
-export async function translateCarefully(input: string, { names, target, detect, translate }: Options): Promise<Block[]> {
+/** A block ready for the model: its language, and unless it's already in the target language, its masked text. */
+export type Prepared = { block: Block; lang: string; masked?: Masked }
+
+/** Step one: split the text into blocks, pick each block's language and mask what must not be translated. */
+export async function prepare(input: string, { names, target, detect }: Pick<Options, "names" | "target" | "detect">): Promise<Prepared[]> {
   const blocks = parse(input)
   const langs = await languages(blocks, detect, target)
   const matcher = nameMatcher(names)
+  return blocks.map((block, i) => (langs[i] === target ? { block, lang: langs[i] } : { block, lang: langs[i], masked: mask(block, matcher) }))
+}
+
+/** Step two: translate each block from its own language and put the masked parts back. */
+export async function translatePrepared(prepared: Prepared[], { names, translate }: Pick<Options, "names" | "translate">): Promise<Block[]> {
+  const matcher = nameMatcher(names)
   const out: Block[] = []
-  for (const [i, block] of blocks.entries()) {
-    const lang = langs[i]
-    if (lang === target) {
+  for (const { block, lang, masked: original } of prepared) {
+    if (!original) {
       // Already in the target language: keep it word for word instead of letting the model paraphrase it.
-      out.push({ ...block, lang, spans: block.spans.map((s) => ({ ...s, kept: s.href ? "link" : s.kept ?? "english" })) })
+      out.push({ ...block, lang, spans: block.spans.map((s) => ({ ...s, kept: s.href ? "link" : (s.kept ?? "english") })) })
       continue
     }
     const from = (t: string) => translate(t, lang)
-    const masked = mask(block, matcher)
+    const masked = { text: original.text, slots: original.slots.map((s) => ({ ...s })) }
     // Link texts are translated on their own; their targets never go near the model.
     for (const s of masked.slots) if (s.kept === "link" && !(matcher && new RegExp(`^(?:${matcher.source})$`, "iu").test(s.text))) s.text = await from(s.text)
     const onlySlots = !/\p{L}/u.test(masked.text.replace(/\[[UNL]\d+\]/g, ""))
@@ -188,6 +197,10 @@ export async function translateCarefully(input: string, { names, target, detect,
     out.push({ ...block, lang, spans, masked: masked.text })
   }
   return out
+}
+
+export async function translateCarefully(input: string, options: Options): Promise<Block[]> {
+  return translatePrepared(await prepare(input, options), options)
 }
 
 /** What most apps do: detect the language of the whole input, then translate all of it from that. */
