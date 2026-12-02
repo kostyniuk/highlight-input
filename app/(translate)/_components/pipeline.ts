@@ -205,7 +205,8 @@ export async function translateCarefully(input: string, options: Options): Promi
 
 /** What most apps do: detect the language of the whole input, then translate all of it from that. */
 export async function translatePlainly(input: string, { target, detect, translate }: Pick<Options, "target" | "detect" | "translate">) {
-  const top = (await detect(input))[0]
+  // Detect on what a reader sees, not on link markup and URLs, which read as English to the detector.
+  const top = (await detect(parse(input).map(plainText).join("\n")))[0]
   const lang = top?.detectedLanguage ?? target
   const text = lang === target ? input : await translate(input, lang)
   return { lang, confidence: top?.confidence ?? 0, blocks: parse(text) }
