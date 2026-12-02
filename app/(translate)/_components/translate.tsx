@@ -275,7 +275,7 @@ export function TranslateDemo() {
                 <span className="c-key">const</span> results = <span className="c-key">await</span> detector.<span className="c-fn">detect</span>(text){"\n"}
                 <span className="c-key">for</span> (<span className="c-key">const</span> {"{"} detectedLanguage, confidence {"}"} <span className="c-key">of</span> results){"\n"}
                 {"  "}<span className="c-key">if</span> (confidence &gt;= 0.01){"\n"}
-                {"    "}console.<span className="c-fn">log</span>(<span className="c-str">`${"{"}detectedLanguage{"}"}: ${"{"}confidence.<span className="c-fn">toFixed</span>(2){"}"}`</span>)
+                {"    "}console.<span className="c-fn">log</span>(<span className="c-str">`${"{"}detectedLanguage{"}"}: ${"{"}confidence.<span className="c-fn">toFixed</span>(4){"}"}`</span>)
               </pre>
             </section>
             <section className="hood-pane" aria-label="Console">
@@ -290,7 +290,7 @@ export function TranslateDemo() {
                 {live ? (
                   raw.map((r) => (
                     <span key={r.detectedLanguage} className="c-out">
-                      <span className="c-lang">{r.detectedLanguage}</span>: {r.confidence.toFixed(2)}
+                      <span className="c-lang">{r.detectedLanguage}</span>: {r.confidence.toFixed(4)}
                       {"\n"}
                     </span>
                   ))
