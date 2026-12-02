@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import { Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter"
 import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/react/progress"
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@ui-sdk/react/select"
@@ -37,6 +38,8 @@ export function TranslateDemo() {
   const [detection, setDetection] = useState<Detection | null>(null)
   // The two likeliest languages, each keeping its row, so you can watch one drain as the other fills.
   const [bars, setBars] = useState<Detection[]>([])
+  // What the detector actually returned, for the "under the hood" panel.
+  const [raw, setRaw] = useState<Detection[]>([])
   const [target, setTarget] = useState("en")
   const [out, setOut] = useState<Output>({ text: "", status: "idle", progress: 0 })
   const [models, setModels] = useState(0)
@@ -62,6 +65,7 @@ export function TranslateDemo() {
         setDetection(top && top.detectedLanguage !== "und" && top.confidence >= 0.5 && longEnough(trimmed) ? top : null)
         const found = results.filter((r) => r.detectedLanguage !== "und")
         setBars((rows) => keepRows(rows, found))
+        setRaw(results.slice(0, 4))
       })
       .catch(() => {})
     return () => ac.abort()
@@ -71,6 +75,7 @@ export function TranslateDemo() {
   const idle = !trimmed || !source
   const same = !idle && source === target
   // The last translation stays up until the next one starts streaming, so the text doesn't blink.
+  const live = Boolean(trimmed) && raw.length > 0
   const shown: Output = idle ? { text: "", status: "idle", progress: 0 } : same ? { text: trimmed, status: "same", progress: 0 } : out
 
   // One translation at a time, always of the latest text. While you type, each one finishes and
@@ -250,6 +255,48 @@ export function TranslateDemo() {
           </div>
         </section>
       </main>
+
+      <Collapsible defaultOpen className="hood">
+        <CollapsibleTrigger className="hood-trigger">
+          Under the hood
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </CollapsibleTrigger>
+        <CollapsiblePanel className="hood-panel">
+          <div className="hood-split">
+            <section className="hood-pane" aria-label="Code">
+              <div className="hood-head">detect.js</div>
+              <pre className="code">
+                <span className="c-key">const</span> results = <span className="c-key">await</span> detector.<span className="c-fn">detect</span>(text){"\n"}
+                results.<span className="c-fn">forEach</span>((r) <span className="c-key">=&gt;</span>
+                {"\n  "}console.<span className="c-fn">log</span>(<span className="c-str">`${"{"}r.detectedLanguage{"}"}: ${"{"}r.confidence{"}"}`</span>){"\n"})
+              </pre>
+            </section>
+            <section className="hood-pane" aria-label="Console">
+              <div className="hood-head">
+                console
+                <span className="hood-live" data-on={live ? "" : undefined}>
+                  <span className="dot" aria-hidden="true" />
+                  {live ? "live" : "idle"}
+                </span>
+              </div>
+              <pre className="code">
+                {live ? (
+                  raw.map((r) => (
+                    <span key={r.detectedLanguage} className="c-out">
+                      <span className="c-lang">{r.detectedLanguage}</span>: {r.confidence}
+                      {"\n"}
+                    </span>
+                  ))
+                ) : (
+                  <span className="c-comment">{"// results appear here as you type"}</span>
+                )}
+              </pre>
+            </section>
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
 
       <p className="foot">Detection and translation run in the browser, with Chrome&apos;s built-in LanguageDetector and Translator APIs. The text never leaves this device.</p>
     </div>

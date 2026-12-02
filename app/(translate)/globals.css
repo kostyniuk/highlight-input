@@ -252,3 +252,30 @@ sup.issue-n { margin-left: 2px; vertical-align: 6px; }
 @keyframes route-flip { from { background: color-mix(in srgb, var(--focus) 28%, transparent); color: var(--focus); } }
 .result { animation: result-in 0.35s var(--ease); }
 @keyframes result-in { from { opacity: 0.35; } }
+
+/* under the hood: the detect call on the left, what it logs on the right, live */
+.hood { margin-top: 12px; }
+.hood-trigger { display: inline-flex; align-items: center; gap: 6px; height: 20px; border: 0; border-radius: 4px; background: transparent; padding: 0; font-size: 12px; font-weight: 500; color: var(--text-2); }
+.hood-trigger:hover { color: var(--text); }
+.hood-trigger svg { color: var(--text-3); transition: transform 0.2s var(--ease); }
+.hood-trigger:not([data-open]) svg { transform: rotate(-90deg); }
+.hood-panel { margin-top: 8px; }
+.hood-split { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); overflow: hidden; }
+.hood-pane { min-width: 0; }
+.hood-pane + .hood-pane { border-left: 1px solid var(--border); background: color-mix(in srgb, var(--bg-2) 60%, var(--bg)); }
+.hood-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 20px; border-bottom: 1px solid var(--border); color: var(--text-3); font: 500 11.5px/1 var(--font-geist-mono, ui-monospace), ui-monospace, Menlo, monospace; }
+.hood-live { display: inline-flex; align-items: center; gap: 6px; }
+.hood-live[data-on] .dot { background: var(--green); }
+.code { margin: 0; height: 106px; padding: 12px 20px; color: var(--text); font: 12.5px/20.5px var(--font-geist-mono, ui-monospace), ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; white-space: pre; overflow: hidden; }
+.c-key { color: light-dark(#c4245c, #ff7ab2); }
+.c-fn { color: light-dark(#0b62c4, #78c0ff); }
+.c-str { color: light-dark(#1d7a35, #8fd98a); }
+.c-comment { color: var(--text-3); }
+.c-out { color: var(--text-2); }
+.c-out:first-child { color: var(--text); }
+.c-lang { font-weight: 600; }
+@media (max-width: 720px) {
+  .hood-split { grid-template-columns: 1fr; }
+  .hood-pane + .hood-pane { border-left: 0; border-top: 1px solid var(--border); }
+  .code { overflow-x: auto; }
+}
