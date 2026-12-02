@@ -5,9 +5,10 @@
 import type { Detection } from "./on-device"
 
 export type Kept = "name" | "url" | "email" | "link" | "english"
-export type Span = { text: string; kept?: Kept; href?: string }
+export type Span = { text: string; kept?: Kept; href?: string; issue?: number }
 export type BlockKind = "heading" | "para" | "item" | "button"
-export type Block = { kind: BlockKind; spans: Span[]; lang?: string }
+/** `masked` is the text the model was given, placeholders and all; English blocks never get one. */
+export type Block = { kind: BlockKind; spans: Span[]; lang?: string; masked?: string }
 
 type Detect = (text: string) => Promise<Detection[]>
 type Translate = (text: string, from: string) => Promise<string>
@@ -184,7 +185,7 @@ export async function translateCarefully(input: string, { names, target, detect,
     for (const s of masked.slots) if (s.kept === "link" && !(matcher && new RegExp(`^(?:${matcher.source})$`, "iu").test(s.text))) s.text = await from(s.text)
     const onlySlots = !/\p{L}/u.test(masked.text.replace(/\[[UNL]\d+\]/g, ""))
     const spans = onlySlots ? (unmask(masked.text, masked.slots) ?? []) : (unmask(await from(masked.text), masked.slots) ?? (await inPieces(masked, from)))
-    out.push({ ...block, lang, spans })
+    out.push({ ...block, lang, spans, masked: masked.text })
   }
   return out
 }
@@ -195,4 +196,70 @@ export async function translatePlainly(input: string, { target, detect, translat
   const lang = top?.detectedLanguage ?? target
   const text = lang === target ? input : await translate(input, lang)
   return { lang, confidence: top?.confidence ?? 0, blocks: parse(text) }
+}
+
+// --- checking a translation ---
+
+export type Issue = { n: number; text: string }
+
+const SENTENCE = /[^.!?。！？]+[.!?。！？]*/gu
+
+/**
+ * Finds what went wrong in a translation, the same way for any output: kept names that changed,
+ * sentences still in another language, and blocks that ran together. Marks each place it found.
+ */
+export async function findIssues(input: string, output: Block[], { names, target, detect }: Pick<Options, "names" | "target" | "detect">) {
+  const source = parse(input)
+  const issues: Issue[] = []
+  const add = (text: string) => issues.push({ n: issues.length + 1, text }) && issues.length
+  const blocks = output.map((b) => ({ ...b, spans: b.spans.map((s) => ({ ...s })) }))
+
+  const flag = (needle: string, n: number, caseSensitive = true) => {
+    for (const b of blocks)
+      b.spans = b.spans.flatMap((s) => {
+        if (s.kept || s.issue) return [s]
+        const at = caseSensitive ? s.text.indexOf(needle) : s.text.toLowerCase().indexOf(needle.toLowerCase())
+        if (at < 0) return [s]
+        return [{ ...s, text: s.text.slice(0, at) }, { ...s, text: s.text.slice(at, at + needle.length), issue: n }, { ...s, text: s.text.slice(at + needle.length) }].filter((x) => x.text)
+      })
+  }
+
+  // Names: every way a kept name is written in the source should come back exactly so.
+  const sourceText = source.map(plainText).join("\n")
+  const outText = () => blocks.map(plainText).join("\n")
+  const matcher = nameMatcher(names)
+  if (matcher) {
+    const forms = new Map<string, number>()
+    for (const m of sourceText.matchAll(matcher)) forms.set(m[0], (forms.get(m[0]) ?? 0) + 1)
+    for (const [form, count] of forms) {
+      const kept = outText().split(form).length - 1
+      if (kept >= count) continue
+      const n = add(kept ? `${form} kept ${kept} of ${count} times` : `${form} renamed`)
+      // A different casing of the same name is easy to point at.
+      for (const m of outText().matchAll(new RegExp(escape(form), "giu"))) if (m[0] !== form) flag(m[0], n)
+    }
+  }
+
+  // Sentences the translation left in another language.
+  const left = new Map<string, string[]>()
+  for (const b of blocks)
+    for (const s of b.spans) {
+      if (s.kept || s.href) continue
+      for (const m of s.text.matchAll(SENTENCE)) {
+        const sentence = m[0].trim()
+        if (words(sentence) < 2) continue
+        const top = (await detect(sentence))[0]
+        if (top && top.detectedLanguage !== target && top.detectedLanguage !== "und" && top.confidence >= 0.7) left.set(top.detectedLanguage, [...(left.get(top.detectedLanguage) ?? []), sentence])
+      }
+    }
+  const langName = new Intl.DisplayNames(["en"], { type: "language" })
+  for (const [lang, sentences] of left) {
+    const n = add(`${langName.of(lang) ?? lang} left untranslated`)
+    for (const sentence of sentences) flag(sentence, n)
+  }
+
+  // Structure: headings, paragraphs, list items and buttons should stay apart.
+  if (output.length < source.length) add(`${source.length} blocks run into ${output.length}`)
+
+  return { issues, blocks }
 }

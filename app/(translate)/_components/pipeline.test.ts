@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { languages, parse, translateCarefully, type Block } from "./pipeline"
+import { findIssues, languages, parse, translateCarefully, type Block } from "./pipeline"
 import type { Detection } from "./on-device"
 
 // A stand-in detector: each test says what it "detects" for a given text.
@@ -103,5 +103,17 @@ describe("translateCarefully", () => {
       translate: async (x) => x.replace("Contacto", "Contact").replace("nuestro equipo de soporte", "our support team"),
     })
     expect(out[0].spans).toEqual([{ text: "Contact: " }, { text: "our support team", href: "https://acme.example/equipo", kept: "link" }])
+  })
+})
+
+describe("findIssues", () => {
+  test("flags renamed names, untranslated sentences and merged blocks, and nothing in a clean result", async () => {
+    const input = "# Hola de Nordvik\n\nLlega el lunes. Saludos de Lucía Ferrer."
+    const opts = { names: ["Nordvik", "Lucía Ferrer"], target: "en", detect: detector({ "Llega el lunes.": d("es", 0.95) }) }
+    const bad = await findIssues(input, parse("# Hello from NORDVIK Llega el lunes. Greetings from Lucía ferrer."), opts)
+    expect(bad.issues.map((i) => i.text)).toEqual(["Nordvik renamed", "Lucía Ferrer renamed", "Spanish left untranslated", "2 blocks run into 1"])
+    expect(bad.blocks[0].spans.filter((s) => s.issue).map((s) => s.text)).toEqual(["NORDVIK", "Llega el lunes.", "Lucía ferrer"])
+    const good = await findIssues(input, parse("# Hello from Nordvik\n\nIt arrives on Monday. Greetings from Lucía Ferrer."), opts)
+    expect(good.issues).toEqual([])
   })
 })

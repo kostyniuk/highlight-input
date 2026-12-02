@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* compare */
-.page-wide { max-width: 1240px; justify-content: flex-start; padding-top: 4px; }
+.page-wide { max-width: 1600px; justify-content: flex-start; padding-top: 4px; }
 .source { display: grid; grid-template-columns: 1fr 300px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .source-input { width: 100%; height: 148px; padding: 14px 16px; border: 0; outline: none; resize: none; background: transparent; color: var(--text); font: 13px/1.6 var(--font-sans); }
 .source-input::placeholder { color: var(--text-3); }
@@ -146,3 +146,43 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .source, .compare { grid-template-columns: 1fr; }
   .keep { border-left: 0; border-top: 1px solid var(--border); }
 }
+
+/* three columns: the original and both translations in one view */
+.compare-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; height: max(560px, calc(100vh - 140px)); }
+.compare-3 > section { display: flex; flex-direction: column; min-height: 0; }
+.compare-3 .source { grid-template-columns: none; }
+.compare-3 .source-input { flex: 1; height: auto; min-height: 0; padding: 14px 16px; font-size: 14px; line-height: 1.6; }
+.compare-3 .keep { flex: none; border-left: 0; border-top: 1px solid var(--border); }
+.compare-3 .doc { flex: 1; min-height: 0; overflow: auto; }
+@media (max-width: 1000px) {
+  .compare-3 { grid-template-columns: 1fr; height: auto; }
+  .compare-3 .source-input { min-height: 280px; }
+}
+
+/* the show */
+.head-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn-primary:hover { background: color-mix(in srgb, var(--text) 85%, var(--bg)); }
+.btn-primary:disabled { opacity: 0.4; cursor: default; }
+.result-code { font: 500 13px/1 var(--font-geist-mono, ui-monospace), ui-monospace, monospace; color: var(--text); }
+.issue-count { margin-left: auto; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 22px; background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); animation: pop 0.25s var(--ease); font-variant-numeric: tabular-nums; }
+.issue-count[data-ok] { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+@keyframes pop { from { transform: scale(0.85); opacity: 0.4; } }
+.doc-note { font-size: 12px !important; color: var(--text-3); margin-bottom: 12px !important; }
+.compare-3 .result-pane .legend { flex: none; display: flex; gap: 6px; margin: 0; padding: 10px 16px; border-top: 1px solid var(--border); }
+.issues { flex: none; margin: 0; padding: 10px 16px 12px; border-top: 1px solid var(--border); list-style: none; display: grid; gap: 4px; font-size: 13px; }
+.issues li { display: flex; align-items: center; gap: 8px; animation: det-in 0.3s var(--ease); }
+.issue-n { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red); color: #fff; font: 600 10px/1 var(--font-sans); }
+sup.issue-n { margin-left: 2px; vertical-align: 6px; }
+.flag { text-decoration: underline wavy var(--red); text-decoration-thickness: 1.5px; text-underline-offset: 3px; animation: flag-in 0.4s var(--ease); }
+@keyframes flag-in { from { background: color-mix(in srgb, var(--red) 20%, transparent); } }
+.compare-3 .doc .doc-block { animation: det-in 0.35s var(--ease); }
+.doc-source { flex: 1; }
+.masked { animation: none !important; }
+.masked-item { margin-left: 18px; }
+.slot { display: inline-block; padding: 0 5px; margin: 0 1px; border-radius: 4px; font: 600 11px/18px var(--font-geist-mono, ui-monospace), ui-monospace, monospace; vertical-align: 1px; animation: pop 0.3s var(--ease); }
+.slot[data-slot-kind="N"] { background: var(--name-bg); }
+.slot[data-slot-kind="U"] { background: var(--url-bg); }
+.slot[data-slot-kind="L"] { background: var(--link-bg); }
+.locked { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; border-radius: 4px; background: var(--english-bg); }
+:root { --red: light-dark(#e5484d, #ff6369); }

@@ -19,4 +19,5 @@ test("the comparison page loads with its keep-as-is list", async ({ page }) => {
   await page.getByRole("textbox", { name: "Add a name to keep" }).fill("Acme Robotics")
   await page.keyboard.press("Enter")
   await expect(page.getByRole("list", { name: "Names kept as is" })).toContainText("Acme Robotics")
+  await expect(page.getByRole("region", { name: "Original" })).toContainText("星野精密")
 })

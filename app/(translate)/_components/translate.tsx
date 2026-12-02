@@ -252,7 +252,10 @@ function ModelProgress({ label, value }: { label: string; value: number }) {
 
 const noSubscribe = () => () => {}
 
-/** Whether the browser is online, and how many requests the page has made since it loaded. */
+/**
+ * Whether the browser is online, and how many requests the page has made since it finished
+ * loading. The page's own files and its icon load before that, so they don't count.
+ */
 export function useNetwork() {
   const [online, setOnline] = useState(true)
   const [requests, setRequests] = useState(0)
@@ -261,7 +264,14 @@ export function useNetwork() {
     update()
     addEventListener("online", update)
     addEventListener("offline", update)
-    const observer = new PerformanceObserver((list) => setRequests((n) => n + list.getEntries().length))
+    let since = Infinity
+    const settle = () => setTimeout(() => (since = performance.now()), 500)
+    if (document.readyState === "complete") settle()
+    else addEventListener("load", settle, { once: true })
+    const observer = new PerformanceObserver((list) => {
+      const after = list.getEntries().filter((e) => e.startTime >= since).length
+      if (after) setRequests((n) => n + after)
+    })
     observer.observe({ type: "resource" })
     return () => {
       removeEventListener("online", update)
